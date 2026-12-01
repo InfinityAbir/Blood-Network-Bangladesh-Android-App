@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -60,6 +61,22 @@ fun AccountOverflowMenu(onLogout: () -> Unit) {
                     text = { Text(if (dark) tr("Light mode", "লাইট মোড") else tr("Dark mode", "ডার্ক মোড")) },
                     leadingIcon = { Icon(if (dark) Icons.Filled.LightMode else Icons.Filled.DarkMode, contentDescription = null) },
                     onClick = { expanded = false; themeStore.toggle() },
+                )
+            }
+            // Someone who said "Not now" to the alerts explainer can still turn alerts on later.
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val notificationsOn = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+            if (!notificationsOn) {
+                DropdownMenuItem(
+                    text = { Text(tr("Turn on notifications", "নোটিফিকেশন চালু করুন")) },
+                    leadingIcon = { Icon(Icons.Filled.NotificationsActive, contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        val intent = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(intent) }
+                    },
                 )
             }
             HorizontalDivider()

@@ -27,8 +27,14 @@ android {
         applicationId = "com.bloodnetwork.bangladesh"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.1.0"
+
+        // Include native debug symbols in the AAB so Play Console can symbolize
+        // crashes/ANRs and the "native code without debug symbols" warning goes away.
+        ndk {
+            debugSymbolLevel = "FULL"
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -39,7 +45,8 @@ android {
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                // keystore.properties lives at the repo root, so resolve the path from there
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
@@ -89,6 +96,16 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // These native .so files ship stripped inside third-party AndroidX AARs, so Play
+        // warns about native code without debug symbols. They are only used for
+        // multi-process DataStore counters / runtime vector-path parsing, neither of
+        // which this single-process app uses.
+        jniLibs {
+            excludes += listOf(
+                "**/libdatastore_shared_counter.so",
+                "**/libandroidx.graphics.path.so"
+            )
         }
     }
 }

@@ -15,6 +15,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,23 +89,67 @@ class MainActivity : ComponentActivity() {
                             initialDeepLink = deepLink,
                             onDeepLinkConsumed = { pendingDeepLink.value = null },
                         )
+                        NotificationPermissionExplainer()
                     }
                 }
             }
-
-            // Ask for notification permission only once the user is signed in and so has a
-            // reason to want match alerts — a permission prompt on the very first screen,
-            // before the app has shown any value, is mostly refused.
-            val signedIn by container.tokenStore.isLoggedIn.collectAsStateWithLifecycle(initialValue = false)
-            if (signedIn &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                LaunchedEffect(Unit) {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }
         }
+    }
+
+    /**
+     * Explains why match alerts matter before the system prompt appears, and only once per install.
+     * The app used to fire the bare system prompt on every launch until the user allowed it or
+     * Android stopped showing it, which felt pushy and wasted the prompt before the user knew why.
+     * Asked only after sign-in, when the user has a reason to want alerts.
+     */
+    @androidx.compose.runtime.Composable
+    private fun NotificationPermissionExplainer() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val signedIn by container.tokenStore.isLoggedIn.collectAsStateWithLifecycle(initialValue = false)
+        val prefs = androidx.compose.runtime.remember { getSharedPreferences(PROMPT_PREFS, MODE_PRIVATE) }
+        var show by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+
+        LaunchedEffect(signedIn) {
+            val granted = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+            show = signedIn && !granted && !prefs.getBoolean(KEY_NOTIF_EXPLAINED, false)
+        }
+        if (!show) return
+
+        fun finish(askSystem: Boolean) {
+            prefs.edit().putBoolean(KEY_NOTIF_EXPLAINED, true).apply()
+            show = false
+            if (askSystem) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { finish(askSystem = false) },
+            icon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Notifications, contentDescription = null) },
+            title = { androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Get alerts when blood is needed", "রক্তের প্রয়োজনে অ্যালার্ট পান")) },
+            text = {
+                androidx.compose.material3.Text(
+                    com.bloodnetwork.bangladesh.ui.i18n.tr(
+                        "Turn on notifications to hear right away when a request matches your blood group, or when a donor answers your request. You can change this any time in Android settings.",
+                        "আপনার রক্তের গ্রুপের সাথে কোনো অনুরোধ মিললে, বা কোনো দাতা আপনার অনুরোধে সাড়া দিলে সঙ্গে সঙ্গে জানতে নোটিফিকেশন চালু করুন। পরে যেকোনো সময় অ্যান্ড্রয়েড সেটিংসে বদলাতে পারবেন।",
+                    ),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { finish(askSystem = true) }) {
+                    androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Turn on", "চালু করুন"))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { finish(askSystem = false) }) {
+                    androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Not now", "এখন নয়"))
+                }
+            },
+        )
+    }
+
+    private companion object {
+        const val PROMPT_PREFS = "ui_prompts"
+        const val KEY_NOTIF_EXPLAINED = "notification_explainer_shown"
     }
 
     override fun onStart() {
