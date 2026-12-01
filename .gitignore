@@ -19,3 +19,12 @@ app/build
 *.jks
 *.keystore
 keystore.properties
+
+# Release outputs and unzipped app bundles: never publish (they include the R8 mapping file).
+*.aab
+*.apks
+/app/release/
+/BUNDLE-METADATA/
+/META-INF/
+/base/
+/BundleConfig.pb
