@@ -207,7 +207,7 @@ private fun QuestionAdminCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(if (q.isActive) tr("Deactivate", "নিষ্ক্রিয় করুন") else tr("Activate", "সক্রিয় করুন"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(end = 4.dp))
+                Text(tr("Shown to donors", "দাতাদের দেখানো হয়"), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(end = 4.dp))
                 Switch(checked = q.isActive, onCheckedChange = { onToggleActive() })
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = tr("Edit", "সম্পাদনা")) }
@@ -371,7 +371,7 @@ private fun EligibilityQuestionEditDialog(
                     Spacer(Modifier.width(12.dp))
                     Button(
                         enabled = canSave && !isSaving,
-                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
                         onClick = {
                             onSave(
                                 SaveEligibilityQuestionRequest(

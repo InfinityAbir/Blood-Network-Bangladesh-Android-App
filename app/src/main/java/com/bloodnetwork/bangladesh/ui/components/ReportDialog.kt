@@ -120,7 +120,7 @@ fun ReportDialog(
                 val failedMsg = tr("Couldn't send the report. Please try again.", "রিপোর্ট পাঠানো যায়নি। আবার চেষ্টা করুন।")
                 Button(
                     enabled = selected != null && !isSubmitting,
-                    colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+                    colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
                     onClick = {
                         val reason = selected ?: return@Button
                         isSubmitting = true

@@ -221,7 +221,7 @@ private fun SignInPrompt(onSignIn: () -> Unit) {
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = onSignIn,
-            colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+            colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
             shape = RoundedCornerShape(50),
         ) { Text(tr("Sign in", "সাইন ইন")) }
     }

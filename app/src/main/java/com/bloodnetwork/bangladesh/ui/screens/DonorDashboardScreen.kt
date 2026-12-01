@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,17 +75,23 @@ data class DashboardAction(
     val route: String,
 )
 
+// Ordered by how often each is needed. Donor-only tiles (profile, matches) are hidden from requesters,
+// who instead get one clear "Become a donor" entry: creating a donor profile upgrades their account.
 @Composable
-private fun dashboardActions(): List<DashboardAction> = listOf(
-    DashboardAction(tr("Find Blood", "রক্ত খুঁজুন"), tr("Search for donors by blood group and location", "রক্তের গ্রুপ ও এলাকা অনুযায়ী দাতা খুঁজুন"), Icons.Filled.Search, Routes.FIND_BLOOD),
-    DashboardAction(tr("Donate Blood", "রক্ত দিন"), tr("Check eligibility and become a donor", "যোগ্যতা যাচাই করুন এবং দাতা হয়ে উঠুন"), Icons.Filled.WaterDrop, Routes.ELIGIBILITY),
-    DashboardAction(tr("Request Blood", "রক্তের অনুরোধ করুন"), tr("Create a new blood request", "নতুন রক্তের অনুরোধ তৈরি করুন"), Icons.Filled.HealthAndSafety, Routes.REQUEST_BLOOD),
-    DashboardAction(tr("My Requests", "আমার অনুরোধসমূহ"), tr("View, edit or cancel your blood requests", "আপনার রক্তের অনুরোধ দেখুন, সম্পাদনা বা বাতিল করুন"), Icons.Filled.Assignment, Routes.MY_REQUESTS),
-    DashboardAction(tr("My Donor Profile", "আমার দাতা প্রোফাইল"), tr("Manage your donor profile and availability", "আপনার দাতা প্রোফাইল ও সহজলভ্যতা পরিচালনা করুন"), Icons.Filled.Person, Routes.DONOR_PROFILE),
-    DashboardAction(tr("My Matches", "আমার মিল"), tr("Respond to donor match requests", "দাতা মিলের অনুরোধে সাড়া দিন"), Icons.Filled.Bloodtype, Routes.MY_MATCHES),
-    DashboardAction(tr("Edit Profile", "প্রোফাইল সম্পাদনা করুন"), tr("Change your phone, email or password", "আপনার ফোন, ইমেইল বা পাসওয়ার্ড পরিবর্তন করুন"), Icons.Filled.Settings, Routes.EDIT_PROFILE),
-    DashboardAction(tr("About", "সম্পর্কে"), tr("Meet the developer behind this app", "এই অ্যাপের পেছনের ডেভেলপারের সাথে পরিচিত হন"), Icons.Filled.Info, Routes.ABOUT),
-)
+private fun dashboardActions(isDonor: Boolean): List<DashboardAction> = buildList {
+    add(DashboardAction(tr("Find Blood", "রক্ত খুঁজুন"), tr("Search donors by blood group and area", "রক্তের গ্রুপ ও এলাকা অনুযায়ী দাতা খুঁজুন"), Icons.Filled.Search, Routes.FIND_BLOOD))
+    add(DashboardAction(tr("Request Blood", "রক্তের অনুরোধ"), tr("Post a request and alert matching donors", "অনুরোধ পোস্ট করুন, মানানসই দাতারা জানবেন"), Icons.Filled.HealthAndSafety, Routes.REQUEST_BLOOD))
+    add(DashboardAction(tr("My Requests", "আমার অনুরোধসমূহ"), tr("Track, edit or close your requests", "আপনার অনুরোধ দেখুন, সম্পাদনা বা বন্ধ করুন"), Icons.Filled.Assignment, Routes.MY_REQUESTS))
+    if (isDonor) {
+        add(DashboardAction(tr("My Matches", "আমার মিল"), tr("Requests that need your blood group", "যে অনুরোধে আপনার রক্তের গ্রুপ দরকার"), Icons.Filled.Bloodtype, Routes.MY_MATCHES))
+        add(DashboardAction(tr("Donor Profile", "দাতা প্রোফাইল"), tr("Blood group, area and availability", "রক্তের গ্রুপ, এলাকা ও প্রাপ্যতা"), Icons.Filled.Person, Routes.DONOR_PROFILE))
+        add(DashboardAction(tr("Eligibility Check", "যোগ্যতা যাচাই"), tr("See if you can donate today", "আজ রক্ত দিতে পারবেন কিনা দেখুন"), Icons.Filled.WaterDrop, Routes.ELIGIBILITY))
+    } else {
+        add(DashboardAction(tr("Become a Donor", "দাতা হোন"), tr("Check eligibility and create a donor profile", "যোগ্যতা যাচাই করে দাতা প্রোফাইল তৈরি করুন"), Icons.Filled.WaterDrop, Routes.ELIGIBILITY))
+    }
+    add(DashboardAction(tr("Account", "অ্যাকাউন্ট"), tr("Photo, phone, email, password", "ছবি, ফোন, ইমেইল, পাসওয়ার্ড"), Icons.Filled.Settings, Routes.EDIT_PROFILE))
+    add(DashboardAction(tr("About", "সম্পর্কে"), tr("About this app and its developer", "এই অ্যাপ ও ডেভেলপার সম্পর্কে"), Icons.Filled.Info, Routes.ABOUT))
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,13 +105,13 @@ fun DonorDashboardScreen(
     val notifVm: NotificationsViewModel = viewModel(factory = factory)
     val notifState by notifVm.uiState.collectAsStateWithLifecycle()
     var showNotifSheet by remember { mutableStateOf(false) }
-    val actions = dashboardActions()
 
     // New donors are walked through eligibility -> profile -> availability. Only people who
     // registered as donors see it, and it disappears once all three are done.
     val onboardingVm: DonorOnboardingViewModel = viewModel(factory = factory)
     val onboarding by onboardingVm.state.collectAsStateWithLifecycle()
     val isDonor = state.user?.role == UserRole.Donor
+    val actions = dashboardActions(isDonor)
     val showOnboarding = isDonor && (onboarding.loading || (onboarding.known && onboarding.step != OnboardingStep.Done))
     val highlightedRoute = if (showOnboarding && onboarding.known) {
         if (onboarding.step == OnboardingStep.Eligibility) Routes.ELIGIBILITY else Routes.DONOR_PROFILE
@@ -122,8 +129,6 @@ fun DonorDashboardScreen(
             TopAppBar(
                 title = { Text(tr("Blood Network BD", "ব্লাড নেটওয়ার্ক বিডি")) },
                 actions = {
-                    com.bloodnetwork.bangladesh.ui.components.LanguageToggleButton()
-                    com.bloodnetwork.bangladesh.ui.components.ThemeToggleButton()
                     BadgedBox(
                         badge = { com.bloodnetwork.bangladesh.ui.components.AnimatedCountBadge(notifState.unreadCount) },
                     ) {
@@ -134,14 +139,7 @@ fun DonorDashboardScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.width(4.dp))
-                    IconButton(onClick = onLogout) {
-                        Icon(
-                            Icons.Filled.Logout,
-                            contentDescription = tr("Logout", "লগ আউট"),
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
+                    com.bloodnetwork.bangladesh.ui.components.AccountOverflowMenu(onLogout = onLogout)
                 },
             )
         },
@@ -164,17 +162,43 @@ fun DonorDashboardScreen(
         ) {
             if (state.meLoadFailed) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Could not load profile", "প্রোফাইল লোড করা যায়নি"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                        Text(tr("Pull down to retry", "পুনরায় চেষ্টা করতে নিচে টানুন"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                tr("Couldn't load your profile.", "প্রোফাইল লোড করা যায়নি।"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                            androidx.compose.material3.TextButton(onClick = { vm.refreshProfile() }) {
+                                Text(tr("Retry", "আবার চেষ্টা"))
+                            }
+                        }
                     }
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    text = "${tr("Welcome", "স্বাগতম")}${state.user?.let { ", ${it.firstName}" } ?: ""}",
-                    style = MaterialTheme.typography.headlineSmall,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    com.bloodnetwork.bangladesh.ui.components.Avatar(
+                        photoUrl = state.user?.photoUrl,
+                        donorName = state.user?.firstName.orEmpty(),
+                        size = 48.dp,
+                    )
+                    Column {
+                        Text(
+                            text = "${tr("Welcome", "স্বাগতম")}${state.user?.let { ", ${it.firstName}" } ?: ""}",
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                        Text(
+                            if (isDonor) tr("Donor account", "দাতা অ্যাকাউন্ট") else tr("Requester account", "অনুরোধকারী অ্যাকাউন্ট"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             if (showOnboarding) {
                 item(span = { GridItemSpan(maxLineSpan) }) {

@@ -15,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -119,14 +120,28 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
-                Text(tr("Blood Group", "রক্তের গ্রুপ"), style = MaterialTheme.typography.titleMedium)
-                BloodGroupChips(
-                    options = BloodGroup.entries.map { it.label },
-                    selected = selectedGroup,
-                    onSelect = { selectedGroup = it },
+                Text(
+                    tr(
+                        "Choose a blood group and/or a district, then search. Tap a selected group again to clear it.",
+                        "রক্তের গ্রুপ এবং/অথবা জেলা বেছে নিয়ে খুঁজুন। বাছাই করা গ্রুপে আবার চাপ দিলে তা মুছে যাবে।",
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Blood Group", "রক্তের গ্রুপ"), style = MaterialTheme.typography.titleMedium)
+                    BloodGroupChips(
+                        options = BloodGroup.entries.map { it.label },
+                        selected = selectedGroup,
+                        onSelect = { selectedGroup = it },
+                        onClear = { selectedGroup = null },
+                    )
+                }
+            }
+            item {
+              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Division", "বিভাগ"), style = MaterialTheme.typography.titleMedium)
                 PickerField(
                     label = selectedDivisionName ?: tr("Select Division", "বিভাগ নির্বাচন করুন"),
@@ -146,6 +161,7 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
                 PickerField(
                     label = selectedDistrictName ?: tr("Select District", "জেলা নির্বাচন করুন"),
                     options = locState.districts.map { it.name },
+                    emptyHint = if (selectedDivisionId == null) tr("Select a division first", "আগে বিভাগ নির্বাচন করুন") else null,
                     onSelect = { name ->
                         val d = locState.districts.firstOrNull { it.name == name }
                         selectedDistrictName = name
@@ -159,12 +175,14 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
                 PickerField(
                     label = selectedUpazilaName ?: tr("Select Upazila (optional)", "উপজেলা নির্বাচন করুন (ঐচ্ছিক)"),
                     options = locState.upazilas.map { it.name },
+                    emptyHint = if (selectedDistrictId == null) tr("Select a district first", "আগে জেলা নির্বাচন করুন") else null,
                     onSelect = { name ->
                         val u = locState.upazilas.firstOrNull { it.name == name }
                         selectedUpazilaName = name
                         selectedUpazilaId = u?.id
                     },
                 )
+              }
             }
             item {
                 PrimaryButton(text = tr("Search Donors", "দাতা খুঁজুন"), onClick = {
@@ -173,6 +191,14 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
                     }
                     vm.search(group, selectedDistrictId, selectedUpazilaId)
                 }, enabled = hasCriteria)
+                if (!hasCriteria) {
+                    Text(
+                        tr("Select a blood group or a district to search", "খুঁজতে রক্তের গ্রুপ বা জেলা নির্বাচন করুন"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
             if (state.searched && !state.isLoading && state.totalCount > 0) {
                 item {
@@ -199,6 +225,26 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
             }
             if (state.isLoading) {
                 item { SearchResultsSkeleton() }
+            } else if (state.searched && state.donors.isEmpty() && state.error == null) {
+                item {
+                    com.bloodnetwork.bangladesh.ui.components.EmptyState(
+                        icon = Icons.Filled.PersonSearch,
+                        title = tr("No donors found", "কোনো দাতা পাওয়া যায়নি"),
+                        message = tr(
+                            "Try another blood group or a wider area (leave Upazila empty). You can also post a blood request so matching donors are notified.",
+                            "অন্য রক্তের গ্রুপ বা বড় এলাকা দিয়ে চেষ্টা করুন (উপজেলা খালি রাখুন)। চাইলে রক্তের অনুরোধ পোস্ট করতে পারেন, মানানসই দাতারা জানতে পারবেন।",
+                        ),
+                        actionLabel = tr("Post a blood request", "রক্তের অনুরোধ পোস্ট করুন"),
+                        onAction = {
+                            if (isLoggedIn) {
+                                onNavigate(Routes.REQUEST_BLOOD)
+                            } else {
+                                authVm.pendingRedirectRoute = Routes.REQUEST_BLOOD
+                                onNavigate(Routes.LOGIN)
+                            }
+                        },
+                    )
+                }
             } else {
                 items(state.donors, key = { it.id }) { donor ->
                     DonorCard(donor, modifier = Modifier.animateItem()) {

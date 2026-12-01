@@ -102,7 +102,7 @@ fun LandingScreen(onNavigate: (String) -> Unit) {
                     "Connecting willing donors with people who need blood, fast.",
                     "রক্তদাতা ও রক্তপ্রার্থীদের দ্রুত একসাথে সংযুক্ত করে।",
                 ),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -119,6 +119,14 @@ fun LandingScreen(onNavigate: (String) -> Unit) {
         }
 
         Spacer(Modifier.height(24.dp))
+        AnimatedSlideIn(visible = contentVisible, delay = 750) {
+            Text(
+                tr("Already a member or want to join?", "সদস্য বা যোগ দিতে চান?"),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
 
         AnimatedSlideIn(visible = contentVisible, delay = 800) {
             SecondaryButton(tr("Login", "লগইন"), onClick = { onNavigate(Routes.LOGIN) })

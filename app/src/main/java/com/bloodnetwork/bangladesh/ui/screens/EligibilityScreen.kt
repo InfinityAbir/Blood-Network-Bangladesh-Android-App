@@ -135,7 +135,19 @@ fun EligibilityScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                     }
                 }
                 item {
-                    PrimaryButton(text = tr("Check Eligibility", "যোগ্যতা যাচাই করুন"), onClick = { vm.checkEligibility() }, loading = state.isChecking, enabled = allAnswered)
+                    val answered = state.questions.count { state.answers[it.id]?.isNotBlank() == true }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { if (state.questions.isEmpty()) 0f else answered.toFloat() / state.questions.size },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            tr("$answered of ${state.questions.size} answered", "${state.questions.size}টির মধ্যে ${answered}টির উত্তর দেওয়া হয়েছে"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        PrimaryButton(text = tr("Check Eligibility", "যোগ্যতা যাচাই করুন"), onClick = { vm.checkEligibility() }, loading = state.isChecking, enabled = allAnswered)
+                    }
                 }
                 state.result?.let { result ->
                     item {

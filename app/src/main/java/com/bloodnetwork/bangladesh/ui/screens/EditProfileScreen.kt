@@ -133,6 +133,7 @@ fun EditProfileScreen(
     val enterCurrentPasswordErr = tr("Enter current password", "বর্তমান পাসওয়ার্ড লিখুন")
     val passwordsMismatchErr = tr("Passwords do not match", "পাসওয়ার্ড মিলছে না")
     val passwordTooShortErr = tr("Password must be at least 8 characters", "পাসওয়ার্ড কমপক্ষে ৮ অক্ষর হতে হবে")
+    val passwordRulesErr = tr("Password needs upper & lower case letters and a number", "পাসওয়ার্ডে বড় ও ছোট হাতের অক্ষর এবং একটি সংখ্যা লাগবে")
 
     LaunchedEffect(state.error) {
         state.error?.let { snackbarHostState.showSnackbar(it) }
@@ -230,6 +231,11 @@ fun EditProfileScreen(
                 keyboardType = KeyboardType.Email)
 
             Text(tr("Change Password", "পাসওয়ার্ড পরিবর্তন করুন"), style = MaterialTheme.typography.titleMedium)
+            Text(
+                tr("Your current password is needed to save any change on this page.", "এই পাতার যেকোনো পরিবর্তন সংরক্ষণে বর্তমান পাসওয়ার্ড লাগবে।"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             LabeledTextField(currentPassword, { currentPassword = it }, tr("Current Password", "বর্তমান পাসওয়ার্ড"),
                 isPassword = true)
             LabeledTextField(newPassword, { newPassword = it }, tr("New Password (optional)", "নতুন পাসওয়ার্ড (ঐচ্ছিক)"),
@@ -240,7 +246,7 @@ fun EditProfileScreen(
             localError?.let { ErrorText(it) }
 
             if (state.success) {
-                Text(tr("Profile updated successfully", "প্রোফাইল সফলভাবে হালনাগাদ হয়েছে"), color = BloodRed, style = MaterialTheme.typography.labelLarge)
+                Text("✓ " + tr("Profile updated successfully", "প্রোফাইল সফলভাবে হালনাগাদ হয়েছে"), color = com.bloodnetwork.bangladesh.ui.theme.AvailableGreen, style = MaterialTheme.typography.labelLarge)
             }
 
             PrimaryButton(
@@ -252,6 +258,7 @@ fun EditProfileScreen(
                         currentPassword.isBlank() -> enterCurrentPasswordErr
                         newPassword.isNotBlank() && newPassword != confirmNewPassword -> passwordsMismatchErr
                         newPassword.isNotBlank() && newPassword.length < 8 -> passwordTooShortErr
+                        newPassword.isNotBlank() && !(newPassword.any { it.isUpperCase() } && newPassword.any { it.isLowerCase() } && newPassword.any { it.isDigit() }) -> passwordRulesErr
                         else -> null
                     }
                     if (localError == null) {
@@ -339,14 +346,14 @@ fun EditProfileScreen(
                             body = "Please delete my Blood Network BD account (phone: $phone) and all associated data.",
                         )
                         if (!sent) Toast.makeText(context, cantOpenMsg, Toast.LENGTH_SHORT).show()
-                    }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed)) {
+                    }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White)) {
                         Text(tr("Email request", "ইমেইলে অনুরোধ"))
                     }
                 } else {
                     Button(
                         onClick = { vm.deleteAccount(deletePassword) },
                         enabled = deletePassword.isNotBlank() && !deleteState.isDeleting,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                     ) {
                         if (deleteState.isDeleting) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onError)
                         else Text(tr("Delete permanently", "স্থায়ীভাবে মুছুন"))

@@ -114,7 +114,7 @@ fun AboutScreen(onBack: () -> Unit, isAdmin: Boolean) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr("Couldn't load this page", "এই পৃষ্ঠাটি লোড করা যায়নি"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             Text(state.error ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { vm.load() }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন")) }
+                            Button(onClick = { vm.load() }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন")) }
                         }
                     }
                 }
@@ -156,7 +156,8 @@ private fun AboutContent(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // fillMaxWidth so the centred avatar/name sit in the middle of the card, not hugging its left edge.
+        Column(modifier = Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             com.bloodnetwork.bangladesh.ui.components.Avatar(photoUrl = info.photoUrl, donorName = info.name, size = 72.dp)
             Spacer(Modifier.height(4.dp))
             Text(info.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -294,7 +295,7 @@ private fun EditDeveloperInfoDialog(
                         ),
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+                colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
             ) {
                 if (isSaving) CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary)
                 else Text(tr("Save", "সংরক্ষণ করুন"))

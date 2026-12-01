@@ -54,7 +54,6 @@ import com.bloodnetwork.bangladesh.ui.screens.DonorMatchesScreen
 import com.bloodnetwork.bangladesh.ui.screens.RequestDetailsScreen
 import com.bloodnetwork.bangladesh.ui.screens.auth.LoginScreen
 import com.bloodnetwork.bangladesh.ui.screens.auth.RegisterScreen
-import com.bloodnetwork.bangladesh.ui.theme.BloodRed
 import com.bloodnetwork.bangladesh.ui.viewmodel.AuthViewModel
 import com.bloodnetwork.bangladesh.ui.viewmodel.ChatbotViewModel
 
@@ -82,6 +81,21 @@ fun AppRoot(
         else Routes.LANDING
     }
 
+    // Every in-app navigation goes through here. Ignoring taps while the current screen is still
+    // animating in/out (not RESUMED) stops a quick double tap from stacking the same screen twice,
+    // and launchSingleTop stops re-opening the screen already on top.
+    val navigate: (String) -> Unit = remember(navController) {
+        { route ->
+            if (navController.currentBackStackEntry?.lifecycle?.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+                navController.navigate(route) { launchSingleTop = true }
+            }
+        }
+    }
+    val dashboardRoute = {
+        if (repository.currentUserRoleSync() == com.bloodnetwork.bangladesh.data.model.UserRole.Admin) Routes.ADMIN_DASHBOARD
+        else Routes.DONOR_DASHBOARD
+    }
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     // The assistant button floats over content, so keep it off screens where it would sit on
@@ -101,7 +115,11 @@ fun AppRoot(
     val signedIn by repository.isLoggedIn.collectAsStateWithLifecycle(initialValue = repository.isLoggedInSync())
     var wasSignedIn by remember { mutableStateOf(signedIn) }
     var sessionLost by remember { mutableStateOf(false) }
+    // Logout clears the tokens only after a best-effort server call (slow on a cold Render start),
+    // so the landing page must not bounce the user back to the dashboard in the meantime.
+    var loggingOut by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(signedIn) {
+        if (!signedIn) loggingOut = false
         if (wasSignedIn && !signedIn) sessionLost = true
         if (signedIn) sessionLost = false
         wasSignedIn = signedIn
@@ -133,13 +151,14 @@ fun AppRoot(
     CompositionLocalProvider(LocalVmFactory provides factory) {
         Scaffold(
             floatingActionButton = {
-                if (showChatFab) {
+                // Guests only get a sign-in wall in the assistant, so the button is for signed-in members.
+                if (showChatFab && signedIn && repository.currentUserRoleSync() != com.bloodnetwork.bangladesh.data.model.UserRole.Admin) {
                     FloatingActionButton(
-                        onClick = { navController.navigate(Routes.CHATBOT) },
-                        containerColor = BloodRed,
+                        onClick = { navigate(Routes.CHATBOT) },
+                        containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ) {
-                        Icon(Icons.Filled.SmartToy, contentDescription = "AI Assistant")
+                        Icon(Icons.Filled.SmartToy, contentDescription = com.bloodnetwork.bangladesh.ui.i18n.tr("AI Assistant", "এআই সহকারী"))
                     }
                 }
             },
@@ -164,10 +183,18 @@ fun AppRoot(
                 popEnterTransition = { fadeIn(tween(ANIM_DURATION)) },
                 popExitTransition = { fadeOut(tween(ANIM_DURATION)) + slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(ANIM_DURATION)) },
             ) {
-                composable(Routes.LANDING) { LandingScreen(onNavigate = navController::navigate) }
+                composable(Routes.LANDING) {
+                    // A signed-in user who backs out of a screen they reached through a sign-in detour
+                    // (Find Blood -> Login -> Request Blood) would otherwise land on the guest welcome page
+                    // with Login / Create Account buttons. Send them to their dashboard instead.
+                    androidx.compose.runtime.LaunchedEffect(signedIn, loggingOut) {
+                        if (signedIn && !loggingOut) navController.navigate(dashboardRoute()) { popUpTo(0) { inclusive = true } }
+                    }
+                    LandingScreen(onNavigate = navigate)
+                }
                 composable(Routes.LOGIN) {
                     LoginScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         vm = authVm,
                         onLoggedIn = {
                             val user = authVm.uiState.value.user
@@ -191,7 +218,7 @@ fun AppRoot(
                 }
                 composable(Routes.REGISTER) {
                     RegisterScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         vm = authVm,
                         onRegistered = {
                             val user = authVm.uiState.value.user
@@ -208,13 +235,24 @@ fun AppRoot(
                     )
                 }
                 composable(Routes.FIND_BLOOD) {
-                    FindBloodScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() }, authVm = authVm)
+                    FindBloodScreen(onNavigate = navigate, onBack = { navController.popBackStack() }, authVm = authVm)
                 }
                 composable(Routes.REQUEST_BLOOD) {
-                    RequestBloodScreen(onBack = { navController.popBackStack() }, authVm = authVm)
+                    RequestBloodScreen(
+                        onBack = { navController.popBackStack() },
+                        authVm = authVm,
+                        // After posting, show the request in the user's list (where matches and status live)
+                        // instead of leaving them on a half-cleared form.
+                        onSubmitted = {
+                            navController.navigate(Routes.MY_REQUESTS) {
+                                popUpTo(Routes.REQUEST_BLOOD) { inclusive = true }
+                                launchSingleTop = true
+                            }
+                        },
+                    )
                 }
                 composable(Routes.MY_REQUESTS) {
-                    MyRequestsScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() })
+                    MyRequestsScreen(onNavigate = navigate, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.MY_MATCHES) {
                     DonorMatchesScreen(onBack = { navController.popBackStack() })
@@ -227,16 +265,17 @@ fun AppRoot(
                     RequestDetailsScreen(requestId = id, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.ELIGIBILITY) {
-                    EligibilityScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() })
+                    EligibilityScreen(onNavigate = navigate, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.NOTIFICATIONS) {
-                    NotificationsScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() })
+                    NotificationsScreen(onNavigate = navigate, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.DONOR_DASHBOARD) {
                     DonorDashboardScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         vm = authVm,
                         onLogout = {
+                            loggingOut = true
                             authVm.logout()
                             navController.navigate(Routes.LANDING) {
                                 popUpTo(0) { inclusive = true }
@@ -245,31 +284,33 @@ fun AppRoot(
                     )
                 }
                 composable(Routes.DONOR_PROFILE) {
-                    DonorProfileScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() })
+                    DonorProfileScreen(onNavigate = navigate, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.CHATBOT) {
                     val vm: ChatbotViewModel = viewModel(factory = factory)
                     ChatbotScreen(
                         onBack = { navController.popBackStack() },
                         vm = vm,
-                        onSignIn = { navController.navigate(Routes.LOGIN) },
+                        onSignIn = { navigate(Routes.LOGIN) },
                     )
                 }
                 composable(Routes.EDIT_PROFILE) {
                     EditProfileScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         onBack = { navController.popBackStack() },
                         authVm = authVm,
                         onAccountDeleted = {
+                            loggingOut = true
                             navController.navigate(Routes.LANDING) { popUpTo(0) { inclusive = true } }
                         },
                     )
                 }
                 composable(Routes.ADMIN_DASHBOARD) {
                     AdminDashboardScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         onBack = { navController.popBackStack() },
                         onLogout = {
+                            loggingOut = true
                             authVm.logout()
                             navController.navigate(Routes.LANDING) {
                                 popUpTo(0) { inclusive = true }
@@ -288,7 +329,7 @@ fun AppRoot(
                     ),
                 ) { backStackEntry ->
                     AdminUserManagementScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         onBack = { navController.popBackStack() },
                         initialRole = backStackEntry.arguments?.getString("role"),
                         initialVerification = backStackEntry.arguments?.getString("verify"),
@@ -299,7 +340,7 @@ fun AppRoot(
                     arguments = listOf(navArgument("status") { type = NavType.StringType; nullable = true; defaultValue = null }),
                 ) { backStackEntry ->
                     AdminReportsScreen(
-                        onNavigate = navController::navigate,
+                        onNavigate = navigate,
                         onBack = { navController.popBackStack() },
                         initialStatus = backStackEntry.arguments?.getString("status"),
                     )
@@ -323,10 +364,10 @@ fun AppRoot(
                     )
                 }
                 composable(Routes.ADMIN_AUDIT_LOGS) {
-                    AdminAuditLogsScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() })
+                    AdminAuditLogsScreen(onNavigate = navigate, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.ADMIN_SETTINGS) {
-                    AdminSettingsScreen(onNavigate = navController::navigate, onBack = { navController.popBackStack() }, vm = authVm)
+                    AdminSettingsScreen(onNavigate = navigate, onBack = { navController.popBackStack() }, vm = authVm)
                 }
                 composable(Routes.ADMIN_ELIGIBILITY_QUESTIONS) {
                     AdminEligibilityQuestionsScreen(onBack = { navController.popBackStack() })

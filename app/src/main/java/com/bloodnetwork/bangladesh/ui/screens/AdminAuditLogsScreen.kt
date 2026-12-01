@@ -1,6 +1,7 @@
 package com.bloodnetwork.bangladesh.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,22 +101,26 @@ fun AdminAuditLogsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = entityTypeFilter,
-                        onValueChange = { entityTypeFilter = it },
-                        placeholder = { Text(tr("Entity Type (User, BloodRequest)", "এন্টিটি টাইপ (User, BloodRequest)"), style = MaterialTheme.typography.bodySmall) },
-                        label = { Text(tr("Entity Type", "এন্টিটি টাইপ"), style = MaterialTheme.typography.bodySmall) },
-                        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                    )
-                    Button(
-                        onClick = { vm.loadAuditLogs(entityTypeFilter.ifBlank { null }) },
-                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                    ) { Text(tr("Filter", "ফিল্টার"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
+                // The entity types the API actually records; typing them by hand was error-prone.
+                val types = listOf(
+                    "" to tr("All", "সব"),
+                    "User" to tr("Users", "ব্যবহারকারী"),
+                    "DonorProfile" to tr("Donor verification", "দাতা যাচাই"),
+                    "EligibilityQuestion" to tr("Eligibility questions", "যোগ্যতার প্রশ্ন"),
+                    "SystemSettings" to tr("System settings", "সিস্টেম সেটিংস"),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    types.forEach { (value, label) ->
+                        androidx.compose.material3.FilterChip(
+                            selected = entityTypeFilter == value,
+                            onClick = { entityTypeFilter = value; vm.loadAuditLogs(value.ifBlank { null }) },
+                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                            colors = com.bloodnetwork.bangladesh.ui.components.appFilterChipColors(),
+                        )
+                    }
                 }
             }
             val errorMsg = state.error
@@ -127,7 +132,7 @@ fun AdminAuditLogsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr("Failed to load logs", "লগ লোড করা যায়নি"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             Text(errorMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { vm.loadAuditLogs(entityTypeFilter.ifBlank { null }) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
+                            Button(onClick = { vm.loadAuditLogs(entityTypeFilter.ifBlank { null }) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -240,6 +245,8 @@ private fun ActionPill(action: String) {
         else -> BloodRed.copy(alpha = 0.1f) to BloodRed
     }
     Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 10.dp, vertical = 5.dp)) {
-        Text(action, style = MaterialTheme.typography.labelSmall, color = fg, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        // "ToggleEligibilityQuestionActive" -> "Toggle eligibility question active"
+        val readable = action.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").lowercase().replaceFirstChar { it.uppercase() }
+        Text(readable, style = MaterialTheme.typography.labelSmall, color = fg, fontWeight = FontWeight.SemiBold, maxLines = 2)
     }
 }

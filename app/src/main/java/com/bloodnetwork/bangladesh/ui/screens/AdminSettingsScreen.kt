@@ -270,7 +270,7 @@ fun AdminSettingsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, vm: Au
                         },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = currentPassword.isNotBlank() && hasChanges && !isLoading,
-                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
                         shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(vertical = 14.dp),
                     ) {

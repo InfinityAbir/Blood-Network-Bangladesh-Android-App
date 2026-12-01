@@ -91,6 +91,23 @@ fun AdminUserManagementScreen(
     var selectedRole by remember { mutableStateOf(initialRole.orEmpty()) }
     var selectedStatus by remember { mutableStateOf("") } // All | Active | Deactive
     var selectedVerification by remember { mutableStateOf(initialVerification.orEmpty()) } // All | Verified | Rejected | Unverified
+    // Deactivating or rejecting someone used to happen on a single tap, right next to the Verify button.
+    var pendingConfirm by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
+    pendingConfirm?.let { (title, message, action) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingConfirm = null },
+            title = { Text(title) },
+            text = { Text(message) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingConfirm = null; action() }) {
+                    Text(tr("Confirm", "নিশ্চিত করুন"), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingConfirm = null }) { Text(tr("Cancel", "বাতিল")) }
+            },
+        )
+    }
 
     fun isActiveFilter(): Boolean? = when (selectedStatus) {
         "Active" -> true
@@ -149,7 +166,7 @@ fun AdminUserManagementScreen(
                     )
                     Button(
                         onClick = { vm.loadUsers(searchQuery.ifBlank { null }, selectedRole.ifBlank { null }, isActiveFilter()) },
-                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                     ) { Text(tr("Search", "খুঁজুন"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
@@ -193,7 +210,7 @@ fun AdminUserManagementScreen(
                             FilterChip(
                                 selected = selectedStatus == "Deactive",
                                 onClick = { selectedStatus = "Deactive"; vm.loadUsers(searchQuery.ifBlank { null }, selectedRole.ifBlank { null }, false) },
-                                label = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(14.dp)); Text(tr("Deactive", "নিষ্ক্রিয়"), style = MaterialTheme.typography.labelSmall) } },
+                                label = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(14.dp)); Text(tr("Inactive", "নিষ্ক্রিয়"), style = MaterialTheme.typography.labelSmall) } },
                                 shape = RoundedCornerShape(50),
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFC62828), selectedLabelColor = Color.White),
                             )
@@ -248,7 +265,7 @@ fun AdminUserManagementScreen(
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr("Failed to load users", "ব্যবহারকারীদের তথ্য লোড করা যায়নি"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             Text(errorMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { vm.loadUsers(searchQuery.ifBlank { null }, selectedRole.ifBlank { null }, isActiveFilter()) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
+                            Button(onClick = { vm.loadUsers(searchQuery.ifBlank { null }, selectedRole.ifBlank { null }, isActiveFilter()) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -306,19 +323,27 @@ fun AdminUserManagementScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val rejectTitle = tr("Reject this donor?", "এই দাতাকে প্রত্যাখ্যান করবেন?")
+                                    val rejectMsg = tr("${user.firstName} will be marked as rejected and shown as unverified to requesters.", "${user.firstName} প্রত্যাখ্যাত হিসেবে চিহ্নিত হবেন।")
+                                    val deactivateTitle = tr("Deactivate ${user.firstName}?", "${user.firstName}-কে নিষ্ক্রিয় করবেন?")
+                                    val deactivateMsg = tr("They won't be able to sign in or appear in donor searches until reactivated.", "আবার সক্রিয় না করা পর্যন্ত তিনি লগ ইন করতে বা দাতা খোঁজায় আসতে পারবেন না।")
                                     if (user.role == UserRole.Donor) {
                                         when (user.donorVerificationStatus) {
                                             "Unverified", "Rejected" -> {
                                                 CompactFilledButton(tr("Verify", "যাচাই করুন"), onClick = { vm.verifyDonor(user.id, "Verified") })
                                             }
                                             "Verified" -> {
-                                                CompactOutlinedButton(tr("Reject", "প্রত্যাখ্যান করুন"), onClick = { vm.verifyDonor(user.id, "Rejected") })
+                                                CompactOutlinedButton(tr("Reject", "প্রত্যাখ্যান করুন"), onClick = {
+                                                    pendingConfirm = Triple(rejectTitle, rejectMsg) { vm.verifyDonor(user.id, "Rejected") }
+                                                })
                                             }
                                         }
                                     }
                                     val isSelf = currentUserId != null && user.id == currentUserId
                                     if (user.isActive) {
-                                        CompactOutlinedButton(tr("Deactivate", "নিষ্ক্রিয় করুন"), onClick = { vm.toggleActive(user.id, false) }, enabled = !isSelf)
+                                        CompactOutlinedButton(tr("Deactivate", "নিষ্ক্রিয় করুন"), onClick = {
+                                            pendingConfirm = Triple(deactivateTitle, deactivateMsg) { vm.toggleActive(user.id, false) }
+                                        }, enabled = !isSelf)
                                     } else {
                                         CompactFilledButton(tr("Activate", "সক্রিয় করুন"), onClick = { vm.toggleActive(user.id, true) }, enabled = !isSelf)
                                     }
@@ -436,7 +461,7 @@ private fun CompactFilledButton(text: String, onClick: () -> Unit, enabled: Bool
     Button(
         onClick = onClick,
         enabled = enabled,
-        colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+        colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
         shape = RoundedCornerShape(50),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         modifier = Modifier.height(32.dp),

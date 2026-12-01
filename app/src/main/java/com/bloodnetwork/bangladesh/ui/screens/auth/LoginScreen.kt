@@ -38,6 +38,7 @@ import com.bloodnetwork.bangladesh.ui.components.PrimaryButton
 import com.bloodnetwork.bangladesh.ui.i18n.tr
 import com.bloodnetwork.bangladesh.ui.navigation.Routes
 import com.bloodnetwork.bangladesh.ui.viewmodel.AuthViewModel
+import com.bloodnetwork.bangladesh.ui.util.openEmail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +53,28 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf<String?>(null) }
 
-    val invalidPhoneMsg = tr("Enter a valid Bangladeshi phone number", "সঠিক বাংলাদেশী ফোন নম্বর লিখুন")
+    val invalidPhoneMsg = tr("Enter a valid Bangladeshi phone number, e.g. 017XXXXXXXX", "সঠিক বাংলাদেশী ফোন নম্বর লিখুন, যেমন 017XXXXXXXX")
+    val enterPasswordMsg = tr("Enter your password", "পাসওয়ার্ড লিখুন")
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val cantOpenMsg = tr("No email app found. Contact us at ", "কোনো ইমেইল অ্যাপ পাওয়া যায়নি। যোগাযোগ করুন: ")
+    var showForgot by remember { mutableStateOf(false) }
+
+    // Clear a stale error left over from an earlier attempt (e.g. a failed registration).
+    LaunchedEffect(Unit) { vm.clearError() }
+
+    val submit: () -> Unit = {
+        focusManager.clearFocus()
+        val trimmed = phone.trim()
+        if (!trimmed.matches(Regex("^01[3-9]\\d{8}$"))) {
+            localError = invalidPhoneMsg
+        } else if (password.isEmpty()) {
+            localError = enterPasswordMsg
+        } else {
+            vm.login(trimmed, password)
+        }
+    }
 
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) onLoggedIn()
@@ -85,7 +107,7 @@ fun LoginScreen(
             )
             LabeledTextField(
                 value = phone,
-                onValueChange = { phone = it; localError = null },
+                onValueChange = { phone = it.filter { c -> c.isDigit() }.take(11); localError = null; vm.clearError() },
                 label = tr("Phone Number", "ফোন নম্বর"),
                 placeholder = "01XXXXXXXXX",
                 keyboardType = KeyboardType.Phone,
@@ -94,9 +116,11 @@ fun LoginScreen(
             )
             LabeledTextField(
                 value = password,
-                onValueChange = { password = it },
+                onValueChange = { password = it; localError = null; vm.clearError() },
                 label = tr("Password", "পাসওয়ার্ড"),
                 isPassword = true,
+                imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                onImeAction = submit,
                 leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Lock, contentDescription = null) },
             )
             localError?.let { ErrorText(it) }
@@ -104,18 +128,44 @@ fun LoginScreen(
             PrimaryButton(
                 text = tr("Login", "লগ ইন"),
                 loading = state.isLoading,
-                onClick = {
-                    val isBanglaPhone = phone.matches(Regex("^01[3-9]\\d{8}$"))
-                    if (!isBanglaPhone) {
-                        localError = invalidPhoneMsg
-                        return@PrimaryButton
-                    }
-                    vm.login(phone, password)
-                },
+                onClick = submit,
             )
-            TextButton(onClick = { onNavigate(Routes.REGISTER) }) {
+            TextButton(onClick = { showForgot = true }, modifier = Modifier.align(androidx.compose.ui.Alignment.End)) {
+                Text(tr("Forgot password?", "পাসওয়ার্ড ভুলে গেছেন?"))
+            }
+            TextButton(onClick = { onNavigate(Routes.REGISTER) }, modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally)) {
                 Text(tr("Don't have an account? Register", "অ্যাকাউন্ট নেই? রেজিস্টার করুন"))
             }
         }
+    }
+
+    if (showForgot) {
+        val email = com.bloodnetwork.bangladesh.ui.util.AppLinks.supportEmail(context)
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showForgot = false },
+            title = { Text(tr("Reset your password", "পাসওয়ার্ড রিসেট করুন")) },
+            text = {
+                Text(
+                    tr(
+                        "Email our support team with the phone number you registered with and we'll help you reset your password.",
+                        "নিবন্ধিত ফোন নম্বরসহ আমাদের সাপোর্টে ইমেইল করুন, আমরা পাসওয়ার্ড রিসেট করতে সাহায্য করব।",
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showForgot = false
+                    val sent = context.openEmail(
+                        email,
+                        subject = "Password reset request",
+                        body = "Please help me reset the password for my Blood Network BD account. Phone: ${phone.trim()}",
+                    )
+                    if (!sent) android.widget.Toast.makeText(context, cantOpenMsg + email, android.widget.Toast.LENGTH_LONG).show()
+                }) { Text(tr("Email support", "সাপোর্টে ইমেইল করুন")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showForgot = false }) { Text(tr("Cancel", "বাতিল")) }
+            },
+        )
     }
 }

@@ -31,6 +31,15 @@ private val LightColors = lightColorScheme(
     onError = Color.White,
     errorContainer = LightErrorContainer,
     onErrorContainer = LightOnErrorContainer,
+    // Cards, sheets, menus and dialogs use these slots. Left unset they fall back to Material's
+    // purple-grey baseline, which made every card on every screen look out of place on the warm
+    // red-tinted background.
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFFF8F7),
+    surfaceContainer = Color(0xFFFCF1F0),
+    surfaceContainerHigh = Color(0xFFF9ECEB),
+    surfaceContainerHighest = Color(0xFFF6E8E7),
+    surfaceTint = BloodRed,
 )
 
 private val DarkColors = darkColorScheme(
@@ -53,6 +62,12 @@ private val DarkColors = darkColorScheme(
     onError = DarkRed,
     errorContainer = DarkErrorContainer,
     onErrorContainer = DarkOnErrorContainer,
+    surfaceContainerLowest = Color(0xFF140C0B),
+    surfaceContainerLow = Color(0xFF211615),
+    surfaceContainer = Color(0xFF261A19),
+    surfaceContainerHigh = Color(0xFF2F2221),
+    surfaceContainerHighest = Color(0xFF3A2C2B),
+    surfaceTint = BloodRedLight,
 )
 
 @Composable

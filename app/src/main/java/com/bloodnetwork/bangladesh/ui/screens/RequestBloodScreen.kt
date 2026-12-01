@@ -49,7 +49,7 @@ import com.bloodnetwork.bangladesh.ui.viewmodel.RequestBloodViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
+fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel, onSubmitted: () -> Unit = {}) {
     val factory = LocalVmFactory.current
     val vm: RequestBloodViewModel = viewModel(factory = factory)
     val locVm: LocationViewModel = viewModel(factory = factory)
@@ -78,7 +78,7 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
     var justSubmitted by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val requiredFilled = bloodGroup != null && units.toIntOrNull() != null && hospitalName.isNotBlank() && districtId != null && upazilaId != null && requiredBy.isNotBlank() && contactPhone.length >= 10
+    val authState by authVm.uiState.collectAsStateWithLifecycle()
 
     val backLabel = tr("Back", "ফিরে যান")
     val requestBloodTitle = tr("Request Blood", "রক্তের জন্য অনুরোধ")
@@ -109,15 +109,17 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
     )
 
     val selectBloodGroupErr = tr("Select a blood group", "একটি রক্তের গ্রুপ নির্বাচন করুন")
-    val enterUnitsErr = tr("Enter units required", "প্রয়োজনীয় ইউনিট লিখুন")
+    val enterUnitsErr = tr("Enter units required (1-10)", "প্রয়োজনীয় ইউনিট লিখুন (১-১০)")
     val enterHospitalNameErr = tr("Enter hospital name", "হাসপাতালের নাম লিখুন")
     val selectDistrictErr = tr("Select a district", "একটি জেলা নির্বাচন করুন")
     val selectUpazilaErr = tr("Select an upazila", "একটি উপজেলা নির্বাচন করুন")
-    val enterRequiredByErr = tr("Enter required-by date as YYYY-MM-DD", "প্রয়োজনের তারিখ YYYY-MM-DD আকারে লিখুন")
-    val enterValidPhoneErr = tr("Enter a valid contact phone", "একটি সঠিক যোগাযোগের ফোন নম্বর লিখুন")
+    val enterRequiredByErr = tr("Pick the date blood is needed by", "কোন তারিখের মধ্যে রক্ত লাগবে তা বাছাই করুন")
+    val enterValidPhoneErr = tr("Enter a valid contact phone, e.g. 017XXXXXXXX", "সঠিক যোগাযোগের ফোন নম্বর লিখুন, যেমন 017XXXXXXXX")
 
     LaunchedEffect(Unit) {
         locVm.loadDivisions()
+        // Most requests are posted by the person who'll take the calls: start with their own number.
+        if (contactPhone.isBlank()) contactPhone = authVm.uiState.value.user?.phoneNumber.orEmpty()
 
         // Came here from "Request Blood" on a specific donor's card (possibly via a Login
         // detour) — pre-fill their blood group and location instead of opening blank.
@@ -134,18 +136,15 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
 
     LaunchedEffect(state.success) {
         if (state.success) {
-            bloodGroup = null
-            units = ""
-            hospitalName = ""
-            hospitalAddress = ""
-            requiredBy = ""
             formError = null
             vm.clearSuccess()
             justSubmitted = true
-            launch { snackbarHostState.showSnackbar(requestSubmittedMsg) }
-            delay(2000)
-            justSubmitted = false
+            snackbarHostState.showSnackbar(requestSubmittedMsg, duration = androidx.compose.material3.SnackbarDuration.Short)
+            onSubmitted()
         }
+    }
+    LaunchedEffect(authState.user?.phoneNumber) {
+        if (contactPhone.isBlank()) contactPhone = authState.user?.phoneNumber.orEmpty()
     }
 
     LaunchedEffect(state.error) {
@@ -174,15 +173,23 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(bloodGroupLabel, style = MaterialTheme.typography.titleMedium)
+            Text(
+                tr(
+                    "Fields marked * are required. Matching donors nearby are notified as soon as you submit.",
+                    "* চিহ্নিত ঘরগুলো আবশ্যক। জমা দেওয়ার সাথে সাথে কাছাকাছি মানানসই দাতাদের জানানো হবে।",
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text("$bloodGroupLabel *", style = MaterialTheme.typography.titleMedium)
             BloodGroupChips(
                 options = BloodGroup.entries.map { it.label },
                 selected = bloodGroup,
                 onSelect = { bloodGroup = it },
             )
 
-            LabeledTextField(units, { units = it }, unitsRequiredLabel, keyboardType = KeyboardType.Number)
-            LabeledTextField(hospitalName, { hospitalName = it }, hospitalNameLabel, singleLine = false)
+            LabeledTextField(units, { units = it.filter(Char::isDigit).take(2) }, "$unitsRequiredLabel *", keyboardType = KeyboardType.Number, supportingText = tr("1 to 10 bags", "১ থেকে ১০ ব্যাগ"))
+            LabeledTextField(hospitalName, { hospitalName = it }, "$hospitalNameLabel *", singleLine = false)
             LabeledTextField(hospitalAddress, { hospitalAddress = it }, hospitalAddressLabel, singleLine = false)
 
             Text(divisionLabel, style = MaterialTheme.typography.titleMedium)
@@ -200,10 +207,11 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
                     if (d != null) locVm.loadDistricts(d.id)
                 },
             )
-            Text(districtLabel, style = MaterialTheme.typography.titleMedium)
+            Text("$districtLabel *", style = MaterialTheme.typography.titleMedium)
             PickerField(
                 label = districtName ?: selectDistrictLabel,
                 options = locState.districts.map { it.name },
+                emptyHint = if (divisionId == null && districtId == null) tr("Select a division first", "আগে বিভাগ নির্বাচন করুন") else null,
                 onSelect = { name ->
                     val d = locState.districts.firstOrNull { it.name == name }
                     districtName = name
@@ -213,10 +221,11 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
                     if (d != null) locVm.loadUpazilas(d.id)
                 },
             )
-            Text(upazilaAreaLabel, style = MaterialTheme.typography.titleMedium)
+            Text("$upazilaAreaLabel *", style = MaterialTheme.typography.titleMedium)
             PickerField(
                 label = upazilaName ?: selectUpazilaLabel,
                 options = locState.upazilas.map { it.name },
+                emptyHint = if (districtId == null) tr("Select a district first", "আগে জেলা নির্বাচন করুন") else null,
                 onSelect = { name ->
                     val u = locState.upazilas.firstOrNull { it.name == name }
                     upazilaName = name
@@ -236,7 +245,7 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
             DatePickerField(
                 requiredBy,
                 { requiredBy = it },
-                requiredByLabel,
+                "$requiredByLabel *",
                 minDateMillis = remember {
                     java.util.Calendar.getInstance().apply {
                         set(java.util.Calendar.HOUR_OF_DAY, 0)
@@ -248,7 +257,7 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
             )
             LabeledTextField(patientName, { patientName = it }, patientNameLabel)
             LabeledTextField(patientRelation, { patientRelation = it }, patientRelationLabel)
-            LabeledTextField(contactPhone, { contactPhone = it }, contactPhoneLabel, keyboardType = KeyboardType.Phone)
+            LabeledTextField(contactPhone, { contactPhone = it.filter { c -> c.isDigit() }.take(11) }, "$contactPhoneLabel *", keyboardType = KeyboardType.Phone, supportingText = tr("Donors who accept will call this number", "যে দাতারা রাজি হবেন তারা এই নম্বরে কল করবেন"))
             LabeledTextField(additionalInfo, { additionalInfo = it }, additionalInfoLabel, singleLine = false)
 
             formError?.let { ErrorText(it) }
@@ -256,18 +265,19 @@ fun RequestBloodScreen(onBack: () -> Unit, authVm: AuthViewModel) {
             PrimaryButton(
                 text = if (justSubmitted) requestSubmittedLabel else submitRequestLabel,
                 loading = state.isLoading,
-                enabled = requiredFilled && !justSubmitted,
+                // Always tappable: a disabled button gave no clue which field was missing.
+                enabled = !justSubmitted,
                 onClick = {
                     val group = bloodGroup?.let { label -> BloodGroup.entries.firstOrNull { it.label == label } }
                     formError = when {
                         group == null -> selectBloodGroupErr
-                        units.toIntOrNull() == null -> enterUnitsErr
+                        units.toIntOrNull()?.let { it in 1..10 } != true -> enterUnitsErr
                         hospitalName.isBlank() -> enterHospitalNameErr
                         districtId == null -> selectDistrictErr
                         upazilaId == null -> selectUpazilaErr
                         requiredBy.isBlank() || !Regex("\\d{4}-\\d{2}-\\d{2}").matches(requiredBy.trim()) ->
                             enterRequiredByErr
-                        contactPhone.length < 10 -> enterValidPhoneErr
+                        !contactPhone.matches(Regex("^01[3-9]\\d{8}$")) -> enterValidPhoneErr
                         else -> null
                     }
                     if (formError == null) {

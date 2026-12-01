@@ -56,7 +56,6 @@ class FindBloodViewModel(
                         totalCount = result.totalCount,
                         page = 1,
                         hasMore = result.items.size < result.totalCount,
-                        error = if (result.items.isEmpty()) "No matching donors found." else null,
                     )
                 }
                 .onFailure { e ->

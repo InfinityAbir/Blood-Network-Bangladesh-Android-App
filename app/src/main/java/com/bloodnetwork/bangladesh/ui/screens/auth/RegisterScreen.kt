@@ -55,6 +55,7 @@ fun RegisterScreen(
     onBack: () -> Unit,
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val savedData by vm.registrationData.collectAsStateWithLifecycle()
 
     var firstName by remember { mutableStateOf("") }
@@ -127,7 +128,7 @@ fun RegisterScreen(
             LabeledTextField(lastName, { lastName = it; vm.saveRegistrationData(RegistrationStore.RegistrationData(firstName = firstName, lastName = it, phoneNumber = phone)) }, tr("Last Name", "শেষ নাম"),
                 capitalization = KeyboardCapitalization.Words,
                 leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null) })
-            LabeledTextField(phone, { phone = it; phoneError = false; localError = null; vm.saveRegistrationData(RegistrationStore.RegistrationData(firstName = firstName, lastName = lastName, phoneNumber = it)) }, tr("Phone Number", "ফোন নম্বর"),
+            LabeledTextField(phone, { phone = it.filter { c -> c.isDigit() }.take(11); phoneError = false; localError = null; vm.saveRegistrationData(RegistrationStore.RegistrationData(firstName = firstName, lastName = lastName, phoneNumber = it)) }, tr("Phone Number", "ফোন নম্বর"),
                 keyboardType = KeyboardType.Phone, isError = phoneError,
                 supportingText = tr("e.g. 017XXXXXXXX", "যেমন 017XXXXXXXX"),
                 leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) })
@@ -141,18 +142,22 @@ fun RegisterScreen(
             LabeledTextField(confirm, { confirm = it }, tr("Confirm Password", "পাসওয়ার্ড নিশ্চিত করুন"),
                 isPassword = true,
                 imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                onImeAction = { focusManager.clearFocus() },
                 leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) })
 
-            androidx.compose.material3.Text(tr("Register as", "ভূমিকা নির্বাচন করুন"), style = MaterialTheme.typography.titleSmall)
-            val roleLabels: Map<UserRole, String> = mapOf(
-                UserRole.Requester to tr("Requester", "অনুরোধকারী"),
-                UserRole.Donor to tr("Donor", "রক্তদাতা"),
+            Text(tr("I want to", "আমি চাই"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+            // Two plain chips ("Requester" / "Donor") didn't say what either choice means.
+            RoleOption(
+                selected = selectedRole == UserRole.Donor,
+                title = tr("Donate blood", "রক্ত দিতে"),
+                subtitle = tr("Get alerts when someone nearby needs your blood group. You can also request blood.", "কাছাকাছি কারও আপনার গ্রুপের রক্ত লাগলে অ্যালার্ট পাবেন। রক্তের অনুরোধও করতে পারবেন।"),
+                onClick = { selectedRole = UserRole.Donor },
             )
-            RowChips(
-                options = listOf(UserRole.Requester, UserRole.Donor),
-                selected = selectedRole,
-                labelOf = { roleLabels[it] ?: it.name },
-                onSelect = { selectedRole = it },
+            RoleOption(
+                selected = selectedRole == UserRole.Requester,
+                title = tr("Only request blood", "শুধু রক্তের অনুরোধ করতে"),
+                subtitle = tr("Post requests and find donors. You can become a donor later.", "অনুরোধ পোস্ট করুন ও দাতা খুঁজুন। পরে দাতা হতে পারবেন।"),
+                onClick = { selectedRole = UserRole.Requester },
             )
             if (selectedRole == UserRole.Donor) {
                 Text(
@@ -199,6 +204,30 @@ fun RegisterScreen(
             )
             TextButton(onClick = { onNavigate(Routes.LOGIN) }) {
                 Text(tr("Already have an account? Login", "ইতিমধ্যে অ্যাকাউন্ট আছে? লগ ইন করুন"))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoleOption(selected: Boolean, title: String, subtitle: String, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    androidx.compose.material3.Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        border = androidx.compose.foundation.BorderStroke(if (selected) 2.dp else 1.dp, if (selected) primary else MaterialTheme.colorScheme.outlineVariant),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = if (selected) primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+        ),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.RadioButton(selected = selected, onClick = onClick)
+            Column(modifier = Modifier.padding(start = 4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

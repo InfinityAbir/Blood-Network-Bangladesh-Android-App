@@ -126,7 +126,7 @@ fun AdminSystemSettingsScreen(onBack: () -> Unit) {
                     Button(
                         onClick = { vm.save(f) },
                         enabled = !state.isSaving,
-                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed),
+                        colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(vertical = 14.dp)

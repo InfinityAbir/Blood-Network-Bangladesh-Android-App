@@ -18,7 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,7 +74,12 @@ fun MyRequestsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                 title = { Text(tr("My Requests", "আমার অনুরোধসমূহ"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = tr("Back", "পেছনে"))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back", "পেছনে"))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { onNavigate(Routes.REQUEST_BLOOD) }) {
+                        Icon(Icons.Filled.Add, contentDescription = tr("New request", "নতুন অনুরোধ"))
                     }
                 },
             )
@@ -98,7 +104,7 @@ fun MyRequestsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr("Failed to load requests", "অনুরোধ লোড করা যায়নি"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             Text(errorMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { vm.loadMyRequests() }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
+                            Button(onClick = { vm.loadMyRequests() }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -115,6 +121,12 @@ fun MyRequestsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                                 tr("Requests you create will appear here", "আপনার তৈরি করা অনুরোধগুলো এখানে দেখা যাবে"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            com.bloodnetwork.bangladesh.ui.components.PrimaryButton(
+                                tr("Request Blood", "রক্তের অনুরোধ করুন"),
+                                onClick = { onNavigate(Routes.REQUEST_BLOOD) },
+                                fillMax = false,
                             )
                         }
                     }
@@ -143,7 +155,10 @@ fun MyRequestsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                                 }
                                 MyRequestStatusPill(req.status)
                             }
-                            Text(tr("Required by ${req.requiredBy.take(10)}", "প্রয়োজনের তারিখ ${req.requiredBy.take(10)}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr("Required by ${req.requiredBy.take(10)}", "প্রয়োজনের তারিখ ${req.requiredBy.take(10)}"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("View details ›", "বিস্তারিত ›"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
@@ -154,7 +169,7 @@ fun MyRequestsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MyRequestStatusPill(status: RequestStatus) {
+fun MyRequestStatusPill(status: RequestStatus) {
     val (accent, label) = when (status) {
         RequestStatus.Open -> Color(0xFFC62828) to tr("Open", "খোলা")
         RequestStatus.PartiallyFulfilled -> Color(0xFFEF6C00) to tr("Partial", "আংশিক")

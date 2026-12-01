@@ -175,7 +175,7 @@ fun AdminReportsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, initial
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr("Failed to load reports", "রিপোর্ট লোড করা যায়নি"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                             Text(errorMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { vm.loadReports(selectedStatus.ifBlank { null }) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
+                            Button(onClick = { vm.loadReports(selectedStatus.ifBlank { null }) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50)) { Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -300,7 +300,7 @@ fun AdminReportsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, initial
                 Button(onClick = {
                     vm.resolveReport(resolveTargetId, resolveStatus, resolutionNote.ifBlank { null })
                     showResolveDialog = false
-                }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50)) { Text(tr("Submit", "জমা দিন"), style = MaterialTheme.typography.labelSmall) }
+                }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50)) { Text(tr("Submit", "জমা দিন"), style = MaterialTheme.typography.labelSmall) }
             },
             dismissButton = {
                 TextButton(onClick = { showResolveDialog = false }) { Text(tr("Cancel", "বাতিল"), style = MaterialTheme.typography.labelSmall) }
@@ -334,7 +334,7 @@ private fun ReportStatusPill(status: String) {
 
 @Composable
 private fun CompactFilledReportButton(text: String, onClick: () -> Unit) {
-    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
         Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
     }
 }

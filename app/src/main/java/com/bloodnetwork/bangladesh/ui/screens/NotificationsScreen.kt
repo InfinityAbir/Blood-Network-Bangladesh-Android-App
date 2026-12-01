@@ -17,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -134,7 +135,13 @@ fun NotificationsScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                     )
                 }
                 if (state.notifications.isEmpty()) {
-                    item { Text(tr("No notifications yet", "এখনো কোনো নোটিফিকেশন নেই"), style = MaterialTheme.typography.bodyMedium) }
+                    item {
+                        com.bloodnetwork.bangladesh.ui.components.EmptyState(
+                            icon = Icons.Filled.NotificationsNone,
+                            title = tr("No notifications yet", "এখনো কোনো নোটিফিকেশন নেই"),
+                            message = tr("Match alerts and replies to your requests will show up here.", "ম্যাচ অ্যালার্ট ও আপনার অনুরোধের উত্তর এখানে দেখা যাবে।"),
+                        )
+                    }
                 }
                 items(state.notifications, key = { it.id }) { n ->
                     NotificationCard(n, onClick = {
@@ -161,7 +168,7 @@ fun NotificationCard(n: NotificationDto, onClick: () -> Unit = {}) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         colors = CardDefaults.cardColors(
-            containerColor = if (n.isRead) MaterialTheme.colorScheme.surface else BloodPink,
+            containerColor = if (n.isRead) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
         ),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -169,7 +176,7 @@ fun NotificationCard(n: NotificationDto, onClick: () -> Unit = {}) {
                 Text(
                     text = n.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = if (n.isRead) MaterialTheme.colorScheme.onSurface else BloodRed,
+                    color = if (n.isRead) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
                 if (n.type == NotificationType.Availability) {

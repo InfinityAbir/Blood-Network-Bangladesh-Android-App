@@ -304,7 +304,18 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
             return@Scaffold
         }
 
-        val req = state.request ?: return@Scaffold
+        val req = state.request
+        if (req == null) {
+            com.bloodnetwork.bangladesh.ui.components.EmptyState(
+                icon = Icons.Filled.Info,
+                title = tr("Couldn't load this request", "অনুরোধটি লোড করা যায়নি"),
+                message = state.error ?: tr("Check your connection and try again.", "সংযোগ দেখে আবার চেষ্টা করুন।"),
+                actionLabel = tr("Retry", "আবার চেষ্টা করুন"),
+                onAction = { vm.load(requestId) },
+                modifier = Modifier.padding(padding).padding(top = 48.dp),
+            )
+            return@Scaffold
+        }
 
         Column(
             modifier = Modifier
@@ -319,7 +330,7 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(req.bloodGroup.label, color = BloodRed, style = MaterialTheme.typography.titleMedium)
-                        Text(req.status.name, style = MaterialTheme.typography.labelLarge)
+                        MyRequestStatusPill(req.status)
                     }
                     Text(
                         tr(
@@ -360,7 +371,7 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                         state.matchesError != null -> {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(state.matchesError ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                                Button(onClick = { vm.loadMatches(requestId) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed), shape = RoundedCornerShape(50), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
+                                Button(onClick = { vm.loadMatches(requestId) }, colors = ButtonDefaults.buttonColors(containerColor = BloodRed, contentColor = androidx.compose.ui.graphics.Color.White), shape = RoundedCornerShape(50), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 0.dp), modifier = Modifier.height(32.dp)) {
                                     Text(tr("Retry", "আবার চেষ্টা করুন"), style = MaterialTheme.typography.labelSmall)
                                 }
                             }
@@ -418,7 +429,7 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                                             if (match.donorPhone.isNotBlank() && match.donorResponse == DonorResponse.Accepted) {
                                                 Button(
                                                     onClick = { context.openDialer(match.donorPhone) },
-                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32), contentColor = Color.White),
                                                     shape = RoundedCornerShape(50),
                                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                                                     modifier = Modifier.height(32.dp),
@@ -457,15 +468,36 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
             }
 
             if (!editable) {
-                val statusWord = req.status.name.lowercase()
-                ErrorText(
-                    tr(
-                        "This request is $statusWord and can no longer be edited or cancelled.",
-                        "এই অনুরোধটি বর্তমানে $statusWord অবস্থায় আছে এবং আর সম্পাদনা বা বাতিল করা যাবে না।",
-                    ),
-                )
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Text(
+                        tr(
+                            "This request is closed, so it can no longer be edited or cancelled.",
+                            "এই অনুরোধটি বন্ধ হয়ে গেছে, তাই আর সম্পাদনা বা বাতিল করা যাবে না।",
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DetailRow(hospitalNameLabel, req.hospitalName)
+                        DetailRow(hospitalAddressLabel, req.hospitalAddress)
+                        DetailRow(tr("Location", "অবস্থান"), listOfNotNull(req.area?.takeIf { it.isNotBlank() }, req.upazilaName, req.districtName).joinToString(", "))
+                        DetailRow(requiredByLabel, req.requiredBy.take(10))
+                        DetailRow(urgencyLabel, urgencyLabels[req.urgency] ?: req.urgency.name)
+                        DetailRow(patientNameLabel, req.patientName.orEmpty())
+                        DetailRow(contactPhoneLabel, req.contactPhone)
+                        DetailRow(additionalInfoLabel, req.additionalInformation.orEmpty())
+                    }
+                }
+                return@Column
             }
 
+            Text(tr("Edit request", "অনুরোধ সম্পাদনা"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(bloodGroupLabel, style = MaterialTheme.typography.titleMedium)
             BloodGroupChips(
                 options = BloodGroup.entries.map { it.label },
@@ -609,5 +641,14 @@ private fun RequesterResponsePill(response: DonorResponse) {
     }
     Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
         Text(displayText, style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    if (value.isBlank()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label.removeSuffix(" (optional)").removeSuffix(" (ঐচ্ছিক)"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
