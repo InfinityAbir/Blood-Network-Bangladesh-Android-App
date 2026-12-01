@@ -44,6 +44,13 @@ data class BloodRequestMatchDto(
     @SerialName("donorBloodGroup") val donorBloodGroup: String = "",
     @SerialName("donorPhotoUrl") val donorPhotoUrl: String? = null,
     @SerialName("hospitalName") val hospitalName: String = "",
+    // Request details (newer API); older servers omit them and the card just hides those rows.
+    @SerialName("requestBloodGroup") val requestBloodGroup: String = "",
+    @SerialName("unitsRequired") val unitsRequired: Int = 0,
+    @SerialName("urgency") val urgency: String? = null,
+    @SerialName("requiredBy") val requiredBy: String? = null,
+    @SerialName("requestLocation") val requestLocation: String = "",
+    @SerialName("requestStatus") val requestStatus: String? = null,
     @SerialName("requesterName") val requesterName: String = "",
     @SerialName("requesterPhone") val requesterPhone: String = "",
     @SerialName("matchScore") val matchScore: Int = 0,

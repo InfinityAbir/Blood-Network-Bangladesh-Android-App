@@ -22,6 +22,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bloodtype
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalHospital
@@ -184,8 +186,12 @@ private fun MatchCard(
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                        Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(BloodRed.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Bloodtype, contentDescription = null, tint = BloodRed, modifier = Modifier.size(18.dp))
+                        Box(modifier = Modifier.size(44.dp).clip(CircleShape).background(BloodRed.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                            if (match.requestBloodGroup.isNotBlank()) {
+                                Text(match.requestBloodGroup, style = MaterialTheme.typography.titleSmall, color = BloodRed, fontWeight = FontWeight.Bold)
+                            } else {
+                                Icon(Icons.Filled.Bloodtype, contentDescription = null, tint = BloodRed, modifier = Modifier.size(18.dp))
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(match.requesterName.ifBlank { tr("Unknown requester", "অজানা অনুরোধকারী") }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -207,9 +213,26 @@ private fun MatchCard(
                         text = { Text(tr("This score (0-100) shows how good a match you are for this request, based on blood type compatibility, distance, your availability, and verification status. A higher score means a better match.", "এই স্কোর (০-১০০) দেখায় আপনি এই অনুরোধের জন্য কতটা উপযুক্ত — রক্তের গ্রুপ সামঞ্জস্য, দূরত্ব, আপনার প্রাপ্যতা ও ভেরিফিকেশন অবস্থার উপর ভিত্তি করে। স্কোর যত বেশি, মিল তত ভালো।")) },
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.LocalHospital, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(match.hospitalName.ifBlank { tr("Unknown hospital", "অজানা হাসপাতাল") }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                // What's needed, where and by when - the donor's decision depends on this, and the card
+                // used to show only the requester's name and the hospital.
+                if (match.unitsRequired > 0 || match.urgency != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (match.unitsRequired > 0) {
+                            Text(
+                                tr("Needs ${match.unitsRequired} bag(s)", "${match.unitsRequired} ব্যাগ প্রয়োজন"),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        match.urgency?.let { UrgencyPill(it) }
+                    }
+                }
+                MatchInfoRow(Icons.Filled.LocalHospital, match.hospitalName.ifBlank { tr("Unknown hospital", "অজানা হাসপাতাল") })
+                if (match.requestLocation.isNotBlank()) {
+                    MatchInfoRow(Icons.Filled.LocationOn, match.requestLocation)
+                }
+                match.requiredBy?.take(10)?.takeIf { it.isNotBlank() }?.let { date ->
+                    MatchInfoRow(Icons.Filled.Event, tr("Needed by $date", "প্রয়োজন $date তারিখের মধ্যে"))
                 }
                 match.distanceKm?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -231,6 +254,14 @@ private fun MatchCard(
                                 }
                             }
                         }
+                        Text(
+                            tr(
+                                "Accepting shares your phone number with the requester so they can call you.",
+                                "গ্রহণ করলে আপনার ফোন নম্বর অনুরোধকারী দেখতে পাবেন, যাতে তিনি কল করতে পারেন।",
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     DonorResponse.Accepted -> {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -275,5 +306,25 @@ private fun ResponsePill(response: DonorResponse) {
     }
     Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
         Text(displayText, style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MatchInfoRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+    }
+}
+
+@Composable
+private fun UrgencyPill(urgency: String) {
+    val (color, label) = when (urgency) {
+        "Critical" -> Color(0xFFC62828) to tr("Critical", "সংকটাপন্ন")
+        "Urgent" -> Color(0xFFEF6C00) to tr("Urgent", "জরুরি")
+        else -> Color(0xFF616161) to tr("Normal", "স্বাভাবিক")
+    }
+    Box(modifier = Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.SemiBold)
     }
 }

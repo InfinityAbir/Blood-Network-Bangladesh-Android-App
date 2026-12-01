@@ -362,7 +362,7 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Matched Donors", "মিলে যাওয়া দাতা"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         if (state.isLoadingMatches) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                        else Text(tr("${state.matches.size} donors", "${state.matches.size} জন দাতা"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else Text(tr(if (state.matches.size == 1) "1 donor" else "${state.matches.size} donors", "${state.matches.size} জন দাতা"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     when {
                         state.isLoadingMatches && state.matches.isEmpty() -> {
@@ -402,10 +402,6 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                                                             Box(modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(BloodRed.copy(alpha = 0.12f)).padding(horizontal = 5.dp, vertical = 1.dp)) {
                                                                 Text(formatBloodGroupLabel(match.donorBloodGroup), style = MaterialTheme.typography.labelSmall, color = BloodRed, fontWeight = FontWeight.Bold, maxLines = 1)
                                                             }
-                                                        }
-                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                            Icon(Icons.Filled.LocalHospital, contentDescription = null, modifier = Modifier.size(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                            Text(match.hospitalName.ifBlank { tr("Unknown hospital", "অজানা হাসপাতাল") }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                                         }
                                                     }
                                                 }
@@ -603,15 +599,20 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                     },
                 )
                 if (canFulfill) {
-                    PrimaryButton(
-                        text = tr("Mark as fulfilled", "পূরণ হিসেবে চিহ্নিত করুন"),
-                        loading = state.isFulfilling,
-                        enabled = !state.isFulfilling,
+                    // Green, so it doesn't look like a second "Save" right under the red Save Changes button.
+                    Button(
                         onClick = {
                             fulfillUnits = remaining.coerceAtMost(10).toString()
                             showFulfillDialog = true
                         },
-                    )
+                        enabled = !state.isFulfilling,
+                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32), contentColor = Color.White),
+                    ) {
+                        if (state.isFulfilling) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                        else Text("✓ " + tr("Mark as fulfilled", "পূরণ হিসেবে চিহ্নিত করুন"), style = MaterialTheme.typography.bodyLarge)
+                    }
                 }
                 OutlinedButton(
                     onClick = { showCancelConfirm = true },

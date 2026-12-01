@@ -247,6 +247,67 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Availability is what donors change most often, so it sits at the top in its own card
+            // instead of below a dozen profile fields.
+            if (state.profile != null) {
+                androidx.compose.material3.Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = if (availabilityAvailable) com.bloodnetwork.bangladesh.ui.theme.AvailableGreen.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                    if (state.profile != null) {
+                        val isRecentlyDonated = state.profile?.availabilityStatus == AvailabilityStatus.RecentlyDonated
+                        val statusLabel = when (state.profile?.availabilityStatus) {
+                            AvailabilityStatus.Available -> tr("Available", "উপলব্ধ")
+                            AvailabilityStatus.RecentlyDonated -> tr("Recently donated", "সম্প্রতি দান করেছেন")
+                            AvailabilityStatus.Unavailable -> tr("Unavailable", "অনুপলব্ধ")
+                            else -> tr("Unknown", "অজানা")
+                        }
+                        val eligibleAgainOn = remember(state.profile?.lastDonationDate) {
+                            state.profile?.lastDonationDate?.take(10)?.let { dateStr ->
+                                runCatching { java.time.LocalDate.parse(dateStr).plusDays(90) }.getOrNull()
+                            }
+                        }
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column {
+                                    Text(tr("Available to donate", "রক্তদানের জন্য উপলব্ধ"), style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        tr("Current: $statusLabel", "বর্তমান অবস্থা: $statusLabel"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                Switch(
+                                    checked = availabilityAvailable,
+                                    enabled = !isRecentlyDonated,
+                                    onCheckedChange = { checked ->
+                                        vm.updateAvailability(if (checked) AvailabilityStatus.Available else AvailabilityStatus.Unavailable)
+                                    },
+                                )
+                            }
+                            if (isRecentlyDonated) {
+                                Text(
+                                    text = tr(
+                                        "Donors need a 90-day gap between donations." + (eligibleAgainOn?.let { " Available again on $it." } ?: ""),
+                                        "রক্তদানের মধ্যে অন্তত ৯০ দিনের ব্যবধান থাকা প্রয়োজন।" + (eligibleAgainOn?.let { " আবার উপলব্ধ হবেন $it তারিখে।" } ?: ""),
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                    }
+                }
+            }
+
             Text(tr("Blood Group *", "রক্তের গ্রুপ *"), style = MaterialTheme.typography.titleMedium)
             BloodGroupChips(
                 options = BloodGroup.entries.map { it.label },
@@ -280,7 +341,7 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                     saveDraft()
                 },
             )
-            Text(tr("District", "জেলা"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("District *", "জেলা *"), style = MaterialTheme.typography.titleMedium)
             PickerField(
                 label = districtName ?: tr("Select District", "জেলা নির্বাচন করুন"),
                 options = locState.districts.map { it.name },
@@ -294,7 +355,7 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                     saveDraft()
                 },
             )
-            Text(tr("Upazila / Area", "উপজেলা / এলাকা"), style = MaterialTheme.typography.titleMedium)
+            Text(tr("Upazila / Area *", "উপজেলা / এলাকা *"), style = MaterialTheme.typography.titleMedium)
             PickerField(
                 label = upazilaName ?: tr("Select Upazila", "উপজেলা নির্বাচন করুন"),
                 options = locState.upazilas.map { it.name },
@@ -314,54 +375,6 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                 singleLine = false,
             )
             DatePickerField(lastDonationDate, { lastDonationDate = it; saveDraft() }, tr("Last Donation Date", "সর্বশেষ রক্তদানের তারিখ"))
-
-            if (state.profile != null) {
-                val isRecentlyDonated = state.profile?.availabilityStatus == AvailabilityStatus.RecentlyDonated
-                val statusLabel = when (state.profile?.availabilityStatus) {
-                    AvailabilityStatus.Available -> tr("Available", "উপলব্ধ")
-                    AvailabilityStatus.RecentlyDonated -> tr("Recently donated", "সম্প্রতি দান করেছেন")
-                    AvailabilityStatus.Unavailable -> tr("Unavailable", "অনুপলব্ধ")
-                    else -> tr("Unknown", "অজানা")
-                }
-                val eligibleAgainOn = remember(state.profile?.lastDonationDate) {
-                    state.profile?.lastDonationDate?.take(10)?.let { dateStr ->
-                        runCatching { java.time.LocalDate.parse(dateStr).plusDays(90) }.getOrNull()
-                    }
-                }
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column {
-                            Text(tr("Available to donate", "রক্তদানের জন্য উপলব্ধ"), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                tr("Current: $statusLabel", "বর্তমান অবস্থা: $statusLabel"),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Switch(
-                            checked = availabilityAvailable,
-                            enabled = !isRecentlyDonated,
-                            onCheckedChange = { checked ->
-                                vm.updateAvailability(if (checked) AvailabilityStatus.Available else AvailabilityStatus.Unavailable)
-                            },
-                        )
-                    }
-                    if (isRecentlyDonated) {
-                        Text(
-                            text = tr(
-                                "Donors need a 90-day gap between donations." + (eligibleAgainOn?.let { " Available again on $it." } ?: ""),
-                                "রক্তদানের মধ্যে অন্তত ৯০ দিনের ব্যবধান থাকা প্রয়োজন।" + (eligibleAgainOn?.let { " আবার উপলব্ধ হবেন $it তারিখে।" } ?: ""),
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
-            }
 
             formError?.let { ErrorText(it) }
             if (state.saved) {
