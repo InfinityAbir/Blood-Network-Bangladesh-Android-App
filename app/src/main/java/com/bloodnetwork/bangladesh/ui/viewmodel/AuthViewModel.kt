@@ -20,7 +20,16 @@ data class AuthUiState(
     val isLoggedIn: Boolean = false,
     val meLoadFailed: Boolean = false,
     val isProfileRefreshing: Boolean = false,
+    /** Set when the account exists but its email isn't confirmed yet: show the code screen. */
+    val pendingVerification: PendingVerification? = null,
+    /** Set when Google sign-in needs a phone number to finish creating a new account. */
+    val googlePending: GooglePending? = null,
+    val info: String? = null,
 )
+
+data class PendingVerification(val phoneNumber: String, val maskedEmail: String)
+
+data class GooglePending(val idToken: String, val email: String, val firstName: String)
 
 class AuthViewModel(
     private val repository: BloodNetworkRepository,
@@ -116,10 +125,94 @@ class AuthViewModel(
                     )
                 }
                 .onFailure { throwable ->
-                    _uiState.value = AuthUiState(
-                        error = throwable.toUserMessage(),
+                    val api = throwable as? com.bloodnetwork.bangladesh.data.network.ApiException
+                    _uiState.value = if (api?.errorCode == "email_not_verified") {
+                        AuthUiState(pendingVerification = PendingVerification(phone.trim(), api.dataString("email").orEmpty()))
+                    } else {
+                        AuthUiState(error = throwable.toUserMessage())
+                    }
+                }
+        }
+    }
+
+    // ---------------------------------------------------------------- email verification
+
+    fun verifyEmail(code: String) {
+        val pending = _uiState.value.pendingVerification ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null, info = null)
+        viewModelScope.launch {
+            runCatching { repository.verifyEmail(pending.phoneNumber, code.trim()) }
+                .onSuccess { auth -> _uiState.value = AuthUiState(isLoggedIn = true, user = auth.user) }
+                .onFailure { e -> _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserMessage()) }
+        }
+    }
+
+    fun resendVerificationCode() {
+        val pending = _uiState.value.pendingVerification ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null, info = null)
+        viewModelScope.launch {
+            runCatching { repository.resendVerification(pending.phoneNumber) }
+                .onSuccess { masked ->
+                    _uiState.value = _uiState.value.copy(
+                        isLoading = false,
+                        pendingVerification = pending.copy(maskedEmail = masked.ifBlank { pending.maskedEmail }),
+                        info = "sent",
                     )
                 }
+                .onFailure { e -> _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserMessage()) }
+        }
+    }
+
+    fun cancelVerification() {
+        _uiState.value = AuthUiState()
+    }
+
+    // ---------------------------------------------------------------- Google
+
+    fun signInWithGoogle(idToken: String) {
+        _uiState.value = AuthUiState(isLoading = true)
+        viewModelScope.launch {
+            runCatching { repository.googleSignIn(idToken) }
+                .onSuccess { auth -> _uiState.value = AuthUiState(isLoggedIn = true, user = auth.user) }
+                .onFailure { e ->
+                    val api = e as? com.bloodnetwork.bangladesh.data.network.ApiException
+                    _uiState.value = if (api?.errorCode == "phone_required") {
+                        AuthUiState(googlePending = GooglePending(idToken, api.dataString("email").orEmpty(), api.dataString("firstName").orEmpty()))
+                    } else {
+                        AuthUiState(error = e.toUserMessage())
+                    }
+                }
+        }
+    }
+
+    fun completeGoogleSignUp(phone: String, role: com.bloodnetwork.bangladesh.data.model.UserRole) {
+        val pending = _uiState.value.googlePending ?: return
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+        viewModelScope.launch {
+            runCatching { repository.googleSignIn(pending.idToken, phone.trim(), role) }
+                .onSuccess { auth -> _uiState.value = AuthUiState(isLoggedIn = true, user = auth.user) }
+                .onFailure { e -> _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserMessage()) }
+        }
+    }
+
+    fun cancelGoogleSignUp() {
+        _uiState.value = AuthUiState()
+    }
+
+    fun showError(message: String) {
+        _uiState.value = _uiState.value.copy(isLoading = false, error = message)
+    }
+
+    /** Admin first sign-in: replace the seeded email/password (the website already forces this). */
+    fun completeFirstLoginChange(newEmail: String, newPassword: String, currentPassword: String, onDone: () -> Unit) {
+        _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+        viewModelScope.launch {
+            runCatching { repository.firstLoginChange(newEmail.trim(), newPassword, currentPassword) }
+                .onSuccess { user ->
+                    _uiState.value = _uiState.value.copy(isLoading = false, user = user)
+                    onDone()
+                }
+                .onFailure { e -> _uiState.value = _uiState.value.copy(isLoading = false, error = e.toUserMessage()) }
         }
     }
 
@@ -135,8 +228,12 @@ class AuthViewModel(
                 role = role,
             )
             runCatching { repository.register(request) }
-                .onSuccess { auth ->
-                    _uiState.value = AuthUiState(isLoggedIn = true, user = auth.user)
+                .onSuccess { result ->
+                    _uiState.value = when (result) {
+                        is BloodNetworkRepository.RegisterResult.SignedIn -> AuthUiState(isLoggedIn = true, user = result.auth.user)
+                        is BloodNetworkRepository.RegisterResult.NeedsEmailCode ->
+                            AuthUiState(pendingVerification = PendingVerification(phone.trim(), result.maskedEmail))
+                    }
                 }
                 .onFailure { throwable ->
                     val msg = throwable.toUserMessage()
@@ -146,8 +243,13 @@ class AuthViewModel(
                             .onSuccess { auth ->
                                 _uiState.value = AuthUiState(isLoggedIn = true, user = auth.user)
                             }
-                            .onFailure {
-                                _uiState.value = AuthUiState(error = msg)
+                            .onFailure { e ->
+                                val api = e as? com.bloodnetwork.bangladesh.data.network.ApiException
+                                _uiState.value = if (api?.errorCode == "email_not_verified") {
+                                    AuthUiState(pendingVerification = PendingVerification(phone.trim(), api.dataString("email").orEmpty()))
+                                } else {
+                                    AuthUiState(error = msg)
+                                }
                             }
                     } else {
                         _uiState.value = AuthUiState(error = msg)

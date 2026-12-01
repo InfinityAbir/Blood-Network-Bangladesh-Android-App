@@ -26,4 +26,9 @@ object Routes {
     const val ADMIN_ELIGIBILITY_QUESTIONS = "admin_eligibility_questions"
     const val ADMIN_SYSTEM_SETTINGS = "admin_system_settings"
     const val ABOUT = "about"
+    const val VERIFY_EMAIL = "verify_email"
+    const val FORGOT_PASSWORD = "forgot_password"
+    const val GOOGLE_COMPLETE = "google_complete"
+    const val FIRST_LOGIN_CHANGE = "first_login_change"
+    const val NEARBY_REQUESTS = "nearby_requests"
 }

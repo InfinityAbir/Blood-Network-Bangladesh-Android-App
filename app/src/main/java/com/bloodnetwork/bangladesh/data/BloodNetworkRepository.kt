@@ -99,14 +99,65 @@ class BloodNetworkRepository(
         return auth
     }
 
-    suspend fun register(request: RegisterRequest): AuthResponse {
-        val auth = api.register(request)
+    /** Signed in straight away, or (when the server verifies emails) waiting for the emailed code. */
+    sealed interface RegisterResult {
+        data class SignedIn(val auth: AuthResponse) : RegisterResult
+        data class NeedsEmailCode(val maskedEmail: String) : RegisterResult
+    }
+
+    suspend fun register(request: RegisterRequest): RegisterResult {
+        val res = api.register(request)
+        registrationStore.clear()
+        donorProfileStore.clear()
+        _currentDonorProfile.value = null
+        val access = res.accessToken
+        val refresh = res.refreshToken
+        val user = res.user
+        if (!res.emailVerificationRequired && access != null && refresh != null && user != null) {
+            val auth = AuthResponse(access, refresh, user)
+            tokenStore.saveSession(auth)
+            return RegisterResult.SignedIn(auth)
+        }
+        return RegisterResult.NeedsEmailCode(res.email.orEmpty())
+    }
+
+    suspend fun verifyEmail(phone: String, code: String): AuthResponse {
+        val auth = api.verifyEmail(com.bloodnetwork.bangladesh.data.model.VerifyEmailRequest(phone, code))
+        tokenStore.saveSession(auth)
+        return auth
+    }
+
+    suspend fun resendVerification(phone: String): String =
+        api.resendVerification(com.bloodnetwork.bangladesh.data.model.ResendCodeRequest(phone)).email.orEmpty()
+
+    suspend fun forgotPassword(identifier: String): String =
+        api.forgotPassword(com.bloodnetwork.bangladesh.data.model.ForgotPasswordRequest(identifier)).email.orEmpty()
+
+    suspend fun resetPassword(identifier: String, code: String, newPassword: String): String =
+        api.resetPassword(com.bloodnetwork.bangladesh.data.model.ResetPasswordRequest(identifier, code, newPassword)).message.orEmpty()
+
+    suspend fun googleSignIn(idToken: String, phone: String? = null, role: com.bloodnetwork.bangladesh.data.model.UserRole? = null): AuthResponse {
+        val auth = api.googleSignIn(com.bloodnetwork.bangladesh.data.model.GoogleSignInRequest(idToken, phone, role))
         tokenStore.saveSession(auth)
         registrationStore.clear()
         donorProfileStore.clear()
         _currentDonorProfile.value = null
         return auth
     }
+
+    suspend fun firstLoginChange(newEmail: String, newPassword: String, currentPassword: String): UserDto =
+        api.firstLoginChange(com.bloodnetwork.bangladesh.data.model.FirstLoginChangeRequest(newEmail, newPassword, currentPassword))
+
+    /** Fire-and-forget wake-up for the free-tier server (it sleeps after ~15 idle minutes). */
+    suspend fun warmUpServer(): Boolean = runCatching { api.health().close(); true }.getOrDefault(false)
+
+    suspend fun volunteerForRequest(requestId: String): com.bloodnetwork.bangladesh.data.model.BloodRequestMatchDto =
+        api.volunteer(requestId)
+
+    suspend fun myDonations(): List<com.bloodnetwork.bangladesh.data.model.DonationRecordDto> = api.myDonations()
+
+    suspend fun openRequests(bloodGroup: BloodGroup? = null, districtId: String? = null, page: Int = 1, pageSize: Int = 20) =
+        api.openRequests(bloodGroup, districtId, page, pageSize)
 
     suspend fun logout() {
         // Best-effort server-side revocation so a captured refresh token can't outlive
@@ -231,8 +282,10 @@ class BloodNetworkRepository(
         upazilaId: String? = null,
         page: Int = 1,
         pageSize: Int = 20,
+        latitude: Double? = null,
+        longitude: Double? = null,
     ): PagedResult<PublicDonorDto> =
-        api.searchDonors(bloodGroup, districtId, upazilaId, page, pageSize)
+        api.searchDonors(bloodGroup, districtId, upazilaId, page, pageSize, latitude, longitude)
 
     // ---- Blood Requests ----
     suspend fun createBloodRequest(request: CreateBloodRequestRequest): BloodRequestDto =

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -83,6 +84,7 @@ private fun dashboardActions(isDonor: Boolean): List<DashboardAction> = buildLis
     add(DashboardAction(tr("Request Blood", "রক্তের অনুরোধ"), tr("Post a request and alert matching donors", "অনুরোধ পোস্ট করুন, মানানসই দাতারা জানবেন"), Icons.Filled.HealthAndSafety, Routes.REQUEST_BLOOD))
     add(DashboardAction(tr("My Requests", "আমার অনুরোধসমূহ"), tr("Track, edit or close your requests", "আপনার অনুরোধ দেখুন, সম্পাদনা বা বন্ধ করুন"), Icons.Filled.Assignment, Routes.MY_REQUESTS))
     if (isDonor) {
+        add(DashboardAction(tr("Requests Near Me", "কাছাকাছি অনুরোধ"), tr("Open requests you can help with", "যে অনুরোধে আপনি সাহায্য করতে পারেন"), Icons.Filled.VolunteerActivism, Routes.NEARBY_REQUESTS))
         add(DashboardAction(tr("My Matches", "আমার মিল"), tr("Requests that need your blood group", "যে অনুরোধে আপনার রক্তের গ্রুপ দরকার"), Icons.Filled.Bloodtype, Routes.MY_MATCHES))
         add(DashboardAction(tr("Donor Profile", "দাতা প্রোফাইল"), tr("Blood group, area and availability", "রক্তের গ্রুপ, এলাকা ও প্রাপ্যতা"), Icons.Filled.Person, Routes.DONOR_PROFILE))
         add(DashboardAction(tr("Eligibility Check", "যোগ্যতা যাচাই"), tr("See if you can donate today", "আজ রক্ত দিতে পারবেন কিনা দেখুন"), Icons.Filled.WaterDrop, Routes.ELIGIBILITY))

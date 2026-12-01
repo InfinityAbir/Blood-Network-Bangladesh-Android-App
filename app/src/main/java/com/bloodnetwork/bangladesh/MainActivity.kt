@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
         // Not restored from a saved state: a recreated activity (rotation) must not replay the link.
         if (savedInstanceState == null) pendingDeepLink.value = deepLinkFrom(intent)
 
+        checkForAppUpdate()
+
         setContent {
             val deepLink by pendingDeepLink.collectAsStateWithLifecycle()
             val themeMode by container.themeStore.mode.collectAsStateWithLifecycle()
@@ -90,6 +92,7 @@ class MainActivity : ComponentActivity() {
                             onDeepLinkConsumed = { pendingDeepLink.value = null },
                         )
                         NotificationPermissionExplainer()
+                        UpdateReadyPrompt()
                     }
                 }
             }
@@ -142,6 +145,72 @@ class MainActivity : ComponentActivity() {
             dismissButton = {
                 androidx.compose.material3.TextButton(onClick = { finish(askSystem = false) }) {
                     androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Not now", "এখন নয়"))
+                }
+            },
+        )
+    }
+
+    // ---------------------------------------------------------------- Play in-app updates
+
+    private val updateDownloaded = MutableStateFlow(false)
+    private val appUpdateManager by lazy { com.google.android.play.core.appupdate.AppUpdateManagerFactory.create(this) }
+    private val updateLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
+    private val installListener = com.google.android.play.core.install.InstallStateUpdatedListener { state ->
+        if (state.installStatus() == com.google.android.play.core.install.model.InstallStatus.DOWNLOADED) updateDownloaded.value = true
+    }
+
+    /**
+     * Asks Google Play whether a newer version exists and, if so, downloads it in the background
+     * (a "flexible" update, so the user is never blocked). Only works for Play-installed builds;
+     * for sideloaded/debug builds Play simply reports nothing.
+     */
+    private fun checkForAppUpdate() {
+        runCatching {
+            appUpdateManager.registerListener(installListener)
+            appUpdateManager.appUpdateInfo.addOnSuccessListener { info ->
+                val flexible = com.google.android.play.core.install.model.AppUpdateType.FLEXIBLE
+                when {
+                    info.installStatus() == com.google.android.play.core.install.model.InstallStatus.DOWNLOADED -> updateDownloaded.value = true
+                    info.updateAvailability() == com.google.android.play.core.install.model.UpdateAvailability.UPDATE_AVAILABLE &&
+                        info.isUpdateTypeAllowed(flexible) -> runCatching {
+                        appUpdateManager.startUpdateFlowForResult(
+                            info, updateLauncher,
+                            com.google.android.play.core.appupdate.AppUpdateOptions.defaultOptions(flexible),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        runCatching { appUpdateManager.unregisterListener(installListener) }
+        super.onDestroy()
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun UpdateReadyPrompt() {
+        val ready by updateDownloaded.collectAsStateWithLifecycle()
+        if (!ready) return
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { updateDownloaded.value = false },
+            title = { androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Update ready", "আপডেট প্রস্তুত")) },
+            text = {
+                androidx.compose.material3.Text(
+                    com.bloodnetwork.bangladesh.ui.i18n.tr(
+                        "A new version of Blood Network BD has been downloaded. Restart the app to use it.",
+                        "ব্লাড নেটওয়ার্ক বিডির নতুন সংস্করণ ডাউনলোড হয়েছে। ব্যবহার করতে অ্যাপটি আবার চালু করুন।",
+                    ),
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { appUpdateManager.completeUpdate() }) {
+                    androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Restart", "আবার চালু করুন"))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { updateDownloaded.value = false }) {
+                    androidx.compose.material3.Text(com.bloodnetwork.bangladesh.ui.i18n.tr("Later", "পরে"))
                 }
             },
         )

@@ -7,8 +7,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +54,8 @@ import com.bloodnetwork.bangladesh.ui.screens.LandingScreen
 import com.bloodnetwork.bangladesh.ui.screens.NotificationsScreen
 import com.bloodnetwork.bangladesh.ui.screens.RequestBloodScreen
 import com.bloodnetwork.bangladesh.ui.screens.MyRequestsScreen
+import com.bloodnetwork.bangladesh.ui.screens.NearbyRequestsScreen
+import kotlinx.coroutines.async
 import com.bloodnetwork.bangladesh.ui.screens.DonorMatchesScreen
 import com.bloodnetwork.bangladesh.ui.screens.RequestDetailsScreen
 import com.bloodnetwork.bangladesh.ui.screens.auth.LoginScreen
@@ -103,6 +109,7 @@ fun AppRoot(
     val chatFabHiddenRoutes = setOf(
         Routes.CHATBOT, Routes.LOGIN, Routes.REGISTER, Routes.EDIT_PROFILE,
         Routes.REQUEST_BLOOD, Routes.DONOR_PROFILE, Routes.ELIGIBILITY,
+        Routes.VERIFY_EMAIL, Routes.FORGOT_PASSWORD, Routes.GOOGLE_COMPLETE, Routes.FIRST_LOGIN_CHANGE,
     )
     val showChatFab = currentRoute != null &&
         currentRoute !in chatFabHiddenRoutes &&
@@ -132,11 +139,35 @@ fun AppRoot(
             val publicRoutes = setOf(
                 Routes.LANDING, Routes.LOGIN, Routes.REGISTER, Routes.FIND_BLOOD,
                 Routes.ELIGIBILITY, Routes.CHATBOT, Routes.ABOUT,
+                Routes.VERIFY_EMAIL, Routes.FORGOT_PASSWORD, Routes.GOOGLE_COMPLETE,
             )
             if (currentRoute !in publicRoutes) {
                 navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
             }
             sessionLost = false
+        }
+    }
+
+    // Fix for the free-tier server's ~50 s cold start: ping it as soon as the app opens, so it is
+    // usually awake by the time the user taps Login or Search. If it takes more than a few seconds,
+    // a small banner explains the wait instead of leaving a spinner unexplained.
+    var serverWaking by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val ping = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).async { repository.warmUpServer() }
+        val quick = kotlinx.coroutines.withTimeoutOrNull(3_000) { ping.await() }
+        if (quick == null) {
+            serverWaking = true
+            kotlinx.coroutines.withTimeoutOrNull(90_000) { ping.await() }
+            serverWaking = false
+        }
+    }
+
+    // Admin accounts still on their seeded password must set their own first (the website already
+    // enforces this; the app used to let them straight in).
+    val authUi by authVm.uiState.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(authUi.user?.mustChangePassword, currentRoute) {
+        if (authUi.user?.mustChangePassword == true && currentRoute != null && currentRoute != Routes.FIRST_LOGIN_CHANGE) {
+            navController.navigate(Routes.FIRST_LOGIN_CHANGE) { popUpTo(0) { inclusive = true } }
         }
     }
 
@@ -163,6 +194,7 @@ fun AppRoot(
                 }
             },
         ) { innerPadding ->
+          androidx.compose.foundation.layout.Box {
             NavHost(
                 navController = navController,
                 startDestination = start,
@@ -214,6 +246,9 @@ fun AppRoot(
                             authVm.pendingRedirectRoute = null
                             navController.popBackStack()
                         },
+                        onNeedsEmailCode = { navigate(Routes.VERIFY_EMAIL) },
+                        onNeedsGooglePhone = { navigate(Routes.GOOGLE_COMPLETE) },
+                        onForgotPassword = { navigate(Routes.FORGOT_PASSWORD) },
                     )
                 }
                 composable(Routes.REGISTER) {
@@ -232,6 +267,54 @@ fun AppRoot(
                             }
                         },
                         onBack = { navController.popBackStack() },
+                        onNeedsEmailCode = { navigate(Routes.VERIFY_EMAIL) },
+                        onNeedsGooglePhone = { navigate(Routes.GOOGLE_COMPLETE) },
+                    )
+                }
+                composable(Routes.VERIFY_EMAIL) {
+                    com.bloodnetwork.bangladesh.ui.screens.auth.VerifyEmailScreen(
+                        vm = authVm,
+                        onBack = { navController.popBackStack() },
+                        onVerified = { navController.navigate(dashboardRoute()) { popUpTo(0) { inclusive = true } } },
+                    )
+                }
+                composable(Routes.FORGOT_PASSWORD) {
+                    com.bloodnetwork.bangladesh.ui.screens.auth.ForgotPasswordScreen(
+                        onBack = { navController.popBackStack() },
+                        onDone = { navController.popBackStack() },
+                    )
+                }
+                composable(Routes.GOOGLE_COMPLETE) {
+                    com.bloodnetwork.bangladesh.ui.screens.auth.GoogleCompleteScreen(
+                        vm = authVm,
+                        onBack = { navController.popBackStack() },
+                        onSignedIn = { navController.navigate(dashboardRoute()) { popUpTo(0) { inclusive = true } } },
+                    )
+                }
+                composable(Routes.FIRST_LOGIN_CHANGE) {
+                    com.bloodnetwork.bangladesh.ui.screens.auth.FirstLoginChangeScreen(
+                        vm = authVm,
+                        // The server signs out every session after a password change, so sign in again.
+                        onDone = {
+                            loggingOut = true
+                            authVm.logout()
+                            navController.navigate(Routes.LOGIN) { popUpTo(0) { inclusive = true } }
+                        },
+                        onLogout = {
+                            loggingOut = true
+                            authVm.logout()
+                            navController.navigate(Routes.LANDING) { popUpTo(0) { inclusive = true } }
+                        },
+                    )
+                }
+                composable(Routes.NEARBY_REQUESTS) {
+                    val donorProfile by repository.currentDonorProfile.collectAsStateWithLifecycle()
+                    NearbyRequestsScreen(
+                        onBack = { navController.popBackStack() },
+                        canVolunteer = authUi.user?.role == com.bloodnetwork.bangladesh.data.model.UserRole.Donor,
+                        defaultBloodGroup = null,
+                        defaultDistrictId = donorProfile?.districtId?.takeIf { it.isNotBlank() },
+                        defaultDistrictName = donorProfile?.districtName?.takeIf { it.isNotBlank() },
                     )
                 }
                 composable(Routes.FIND_BLOOD) {
@@ -383,6 +466,89 @@ fun AppRoot(
                     )
                 }
             }
+            // Offline: one clear message at the top of every screen instead of spinners and raw
+            // network errors. It disappears by itself when the connection is back.
+            val online by com.bloodnetwork.bangladesh.ui.util.rememberIsOnline()
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !online,
+                modifier = androidx.compose.ui.Modifier
+                    .align(androidx.compose.ui.Alignment.TopCenter)
+                    .padding(innerPadding),
+                enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+            ) {
+                OfflineBanner()
+            }
+            if (serverWaking && online) {
+                ServerWakingBanner(
+                    modifier = androidx.compose.ui.Modifier
+                        .align(androidx.compose.ui.Alignment.BottomCenter)
+                        .padding(innerPadding)
+                        .padding(16.dp),
+                )
+            }
+          }
+        }
+    }
+}
+
+@Composable
+private fun OfflineBanner() {
+    androidx.compose.material3.Surface(
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.error,
+        contentColor = MaterialTheme.colorScheme.onError,
+        shadowElevation = 4.dp,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = androidx.compose.ui.Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(androidx.compose.material.icons.Icons.Filled.WifiOff, contentDescription = null, modifier = androidx.compose.ui.Modifier.size(20.dp))
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.material3.Text(
+                    com.bloodnetwork.bangladesh.ui.i18n.tr("No internet connection", "ইন্টারনেট সংযোগ নেই"),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                androidx.compose.material3.Text(
+                    com.bloodnetwork.bangladesh.ui.i18n.tr(
+                        "Turn on mobile data or Wi-Fi. The app will reconnect automatically.",
+                        "মোবাইল ডেটা বা ওয়াই-ফাই চালু করুন। সংযোগ এলে অ্যাপ নিজেই আবার যুক্ত হবে।",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerWakingBanner(modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    androidx.compose.material3.Surface(
+        modifier = modifier,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 4.dp,
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = androidx.compose.ui.Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+        ) {
+            androidx.compose.material3.CircularProgressIndicator(
+                modifier = androidx.compose.ui.Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+            )
+            androidx.compose.material3.Text(
+                com.bloodnetwork.bangladesh.ui.i18n.tr(
+                    "Connecting to the server… the first visit after a while can take up to a minute.",
+                    "সার্ভারের সাথে সংযোগ হচ্ছে… কিছুক্ষণ পর প্রথমবার খুলতে এক মিনিট পর্যন্ত লাগতে পারে।",
+                ),
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

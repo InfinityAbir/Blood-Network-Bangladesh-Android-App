@@ -53,6 +53,8 @@ fun RegisterScreen(
     vm: AuthViewModel,
     onRegistered: () -> Unit,
     onBack: () -> Unit,
+    onNeedsEmailCode: () -> Unit = {},
+    onNeedsGooglePhone: () -> Unit = {},
 ) {
     val state by vm.uiState.collectAsStateWithLifecycle()
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -71,6 +73,7 @@ fun RegisterScreen(
     var initialized by remember { mutableStateOf(false) }
 
     val fillNameMsg = tr("Please fill in your name", "আপনার নাম লিখুন")
+    val invalidEmailMsg = tr("Enter a valid email address", "সঠিক ইমেইল ঠিকানা লিখুন")
     val invalidPhoneMsg = tr("Enter a valid Bangladeshi phone number", "সঠিক বাংলাদেশী ফোন নম্বর লিখুন")
     val passwordLengthMsg = tr("Password must be at least 8 characters", "পাসওয়ার্ড অন্তত ৮ অক্ষরের হতে হবে")
     val passwordUppercaseMsg = tr("Password must contain an uppercase letter", "পাসওয়ার্ডে অন্তত একটি বড় হাতের অক্ষর থাকতে হবে")
@@ -90,6 +93,8 @@ fun RegisterScreen(
     LaunchedEffect(state.isLoggedIn) {
         if (state.isLoggedIn) onRegistered()
     }
+    LaunchedEffect(state.pendingVerification) { if (state.pendingVerification != null) onNeedsEmailCode() }
+    LaunchedEffect(state.googlePending) { if (state.googlePending != null) onNeedsGooglePhone() }
 
     LaunchedEffect(state.error) {
         val err = state.error
@@ -132,7 +137,8 @@ fun RegisterScreen(
                 keyboardType = KeyboardType.Phone, isError = phoneError,
                 supportingText = tr("e.g. 017XXXXXXXX", "যেমন 017XXXXXXXX"),
                 leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null) })
-            LabeledTextField(email, { email = it; emailError = false; localError = null }, tr("Email (optional)", "ইমেইল (ঐচ্ছিক)"),
+            LabeledTextField(email, { email = it; emailError = false; localError = null }, tr("Email", "ইমেইল"),
+                supportingText = tr("We'll send a code here to confirm it's you", "নিশ্চিত করতে এখানে একটি কোড পাঠানো হবে"),
                 keyboardType = KeyboardType.Email, isError = emailError,
                 leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) })
             LabeledTextField(password, { password = it }, tr("Password", "পাসওয়ার্ড"),
@@ -191,6 +197,7 @@ fun RegisterScreen(
                 onClick = {
                     localError = when {
                         firstName.isBlank() || lastName.isBlank() -> fillNameMsg
+                        !email.trim().matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) -> invalidEmailMsg
                         !phone.matches(Regex("^01[3-9]\\d{8}$")) -> invalidPhoneMsg
                         password.length < 8 -> passwordLengthMsg
                         !password.any { it.isUpperCase() } -> passwordUppercaseMsg
@@ -201,6 +208,11 @@ fun RegisterScreen(
                     }
                     if (localError == null) vm.register(firstName, lastName, phone, password, email, selectedRole)
                 },
+            )
+            com.bloodnetwork.bangladesh.ui.components.GoogleSignInSection(
+                enabled = !state.isLoading,
+                onIdToken = { vm.signInWithGoogle(it) },
+                onError = { vm.showError(it) },
             )
             TextButton(onClick = { onNavigate(Routes.LOGIN) }) {
                 Text(tr("Already have an account? Login", "ইতিমধ্যে অ্যাকাউন্ট আছে? লগ ইন করুন"))

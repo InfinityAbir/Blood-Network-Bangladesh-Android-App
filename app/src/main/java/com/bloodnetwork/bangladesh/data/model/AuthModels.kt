@@ -43,6 +43,7 @@ data class UserDto(
     @SerialName("mustChangePassword") val mustChangePassword: Boolean = false,
     @SerialName("createdAt") val createdAt: String = "",
     @SerialName("photoUrl") val photoUrl: String? = null,
+    @SerialName("isEmailVerified") val isEmailVerified: Boolean = false,
 ) {
     val fullName: String get() = "$firstName $lastName"
 }
@@ -81,4 +82,64 @@ data class PhotoUploadResponse(
 @Serializable
 data class ApiError(
     @SerialName("message") val message: String? = null,
+)
+
+
+/** /auth/register answers either with a signed-in session or "check your email for a code". */
+@Serializable
+data class RegisterResponse(
+    @SerialName("accessToken") val accessToken: String? = null,
+    @SerialName("refreshToken") val refreshToken: String? = null,
+    @SerialName("user") val user: UserDto? = null,
+    @SerialName("emailVerificationRequired") val emailVerificationRequired: Boolean = false,
+    @SerialName("email") val email: String? = null,
+    @SerialName("message") val message: String? = null,
+)
+
+@Serializable
+data class VerifyEmailRequest(
+    @SerialName("phoneNumber") val phoneNumber: String,
+    @SerialName("code") val code: String,
+)
+
+@Serializable
+data class ResendCodeRequest(@SerialName("phoneNumber") val phoneNumber: String)
+
+@Serializable
+data class ForgotPasswordRequest(@SerialName("identifier") val identifier: String)
+
+@Serializable
+data class ResetPasswordRequest(
+    @SerialName("identifier") val identifier: String,
+    @SerialName("code") val code: String,
+    @SerialName("newPassword") val newPassword: String,
+)
+
+@Serializable
+data class CodeSentResponse(
+    @SerialName("email") val email: String? = null,
+    @SerialName("message") val message: String? = null,
+)
+
+@Serializable
+data class GoogleSignInRequest(
+    @SerialName("idToken") val idToken: String,
+    @SerialName("phoneNumber") val phoneNumber: String? = null,
+    @SerialName("role") val role: UserRole? = null,
+)
+
+@Serializable
+data class FirstLoginChangeRequest(
+    @SerialName("newEmail") val newEmail: String,
+    @SerialName("newPassword") val newPassword: String,
+    @SerialName("currentPassword") val currentPassword: String,
+)
+
+@Serializable
+data class DonationRecordDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("donationDate") val donationDate: String = "",
+    @SerialName("donationLocation") val donationLocation: String? = null,
+    @SerialName("units") val units: Int? = null,
+    @SerialName("bloodRequestId") val bloodRequestId: String? = null,
 )

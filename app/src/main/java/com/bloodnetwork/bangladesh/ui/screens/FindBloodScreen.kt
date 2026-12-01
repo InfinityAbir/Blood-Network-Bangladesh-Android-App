@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.bloodnetwork.bangladesh.data.model.BloodGroup
@@ -74,6 +75,8 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
     var selectedUpazilaName by remember { mutableStateOf<String?>(null) }
 
     val hasCriteria = selectedGroup != null || selectedDistrictId != null
+    var myLocation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    var locating by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) { locVm.loadDivisions() }
@@ -185,11 +188,50 @@ fun FindBloodScreen(onNavigate: (String) -> Unit, onBack: () -> Unit, authVm: Au
               }
             }
             item {
+                // Optional: send the phone's approximate location so results show "x km away" and
+                // nearer donors come first. Only the distance is ever shown to the user.
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val noLocationMsg = tr("Couldn't get your location. Turn on Location and try again.", "অবস্থান পাওয়া যায়নি। লোকেশন চালু করে আবার চেষ্টা করুন।")
+                fun locate() {
+                    locating = true
+                    scope.launch {
+                        val loc = com.bloodnetwork.bangladesh.ui.util.ApproxLocation.current(context)
+                        locating = false
+                        if (loc != null) myLocation = loc.latitude to loc.longitude
+                        else snackbarHostState.showSnackbar(noLocationMsg)
+                    }
+                }
+                val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                ) { granted -> if (granted) locate() }
+                androidx.compose.material3.FilterChip(
+                    selected = myLocation != null,
+                    onClick = {
+                        when {
+                            myLocation != null -> myLocation = null
+                            com.bloodnetwork.bangladesh.ui.util.ApproxLocation.hasPermission(context) -> locate()
+                            else -> permission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                        }
+                    },
+                    enabled = !locating,
+                    label = {
+                        Text(
+                            when {
+                                locating -> tr("Finding your location…", "অবস্থান খোঁজা হচ্ছে…")
+                                myLocation != null -> "✓ " + tr("Nearest donors first", "কাছের দাতা আগে")
+                                else -> "📍 " + tr("Show distance from me", "আমার থেকে দূরত্ব দেখান")
+                            },
+                        )
+                    },
+                    colors = com.bloodnetwork.bangladesh.ui.components.appFilterChipColors(),
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
                 PrimaryButton(text = tr("Search Donors", "দাতা খুঁজুন"), onClick = {
                     val group = selectedGroup?.let { label ->
                         BloodGroup.entries.firstOrNull { it.label == label }
                     }
-                    vm.search(group, selectedDistrictId, selectedUpazilaId)
+                    vm.search(group, selectedDistrictId, selectedUpazilaId, latitude = myLocation?.first, longitude = myLocation?.second)
                 }, enabled = hasCriteria)
                 if (!hasCriteria) {
                     Text(

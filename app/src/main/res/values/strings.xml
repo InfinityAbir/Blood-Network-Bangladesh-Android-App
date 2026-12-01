@@ -7,4 +7,9 @@
     <string name="privacy_policy_url" translatable="false">https://infinityabir.github.io/abir-hasan-portfolio/bloodnetwork-privacy-policy.html</string>
     <string name="account_deletion_url" translatable="false">https://infinityabir.github.io/abir-hasan-portfolio/bloodnetwork-delete-account.html</string>
     <string name="support_email" translatable="false">abirha3896@gmail.com</string>
+    <!-- "Sign in with Google": the OAuth *Web application* client ID from Google Cloud Console
+         (APIs & Services -> Credentials). Not a secret. Leave empty to hide the Google button. -->
+    <string name="google_web_client_id" translatable="false"></string>
+    <!-- Shared in "Share request" messages. -->
+    <string name="play_store_url" translatable="false">https://play.google.com/store/apps/details?id=com.bloodnetwork.bangladesh</string>
 </resources>

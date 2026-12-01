@@ -63,7 +63,29 @@ interface BloodNetworkApi {
 
     // ---- Auth ----
     @POST("api/auth/register")
-    suspend fun register(@Body request: RegisterRequest): AuthResponse
+    suspend fun register(@Body request: RegisterRequest): com.bloodnetwork.bangladesh.data.model.RegisterResponse
+
+    @POST("api/auth/verify-email")
+    suspend fun verifyEmail(@Body request: com.bloodnetwork.bangladesh.data.model.VerifyEmailRequest): AuthResponse
+
+    @POST("api/auth/resend-verification")
+    suspend fun resendVerification(@Body request: com.bloodnetwork.bangladesh.data.model.ResendCodeRequest): com.bloodnetwork.bangladesh.data.model.CodeSentResponse
+
+    @POST("api/auth/forgot-password")
+    suspend fun forgotPassword(@Body request: com.bloodnetwork.bangladesh.data.model.ForgotPasswordRequest): com.bloodnetwork.bangladesh.data.model.CodeSentResponse
+
+    @POST("api/auth/reset-password")
+    suspend fun resetPassword(@Body request: com.bloodnetwork.bangladesh.data.model.ResetPasswordRequest): com.bloodnetwork.bangladesh.data.model.CodeSentResponse
+
+    @POST("api/auth/google")
+    suspend fun googleSignIn(@Body request: com.bloodnetwork.bangladesh.data.model.GoogleSignInRequest): AuthResponse
+
+    @POST("api/auth/first-login-change")
+    suspend fun firstLoginChange(@Body request: com.bloodnetwork.bangladesh.data.model.FirstLoginChangeRequest): UserDto
+
+    /** Cheap call used only to wake the (free-tier) server up while the user is still on the first screen. */
+    @GET("health")
+    suspend fun health(): okhttp3.ResponseBody
 
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): AuthResponse
@@ -114,7 +136,18 @@ interface BloodNetworkApi {
         @Query("upazilaId") upazilaId: String? = null,
         @Query("page") page: Int = 1,
         @Query("pageSize") pageSize: Int = 20,
+        @Query("latitude") latitude: Double? = null,
+        @Query("longitude") longitude: Double? = null,
     ): PagedResult<PublicDonorDto>
+
+    /** Open requests anyone can browse ("Requests near me"). Contact details are never included. */
+    @GET("api/blood-requests/open")
+    suspend fun openRequests(
+        @Query("bloodGroup") bloodGroup: BloodGroup? = null,
+        @Query("districtId") districtId: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("pageSize") pageSize: Int = 20,
+    ): PagedResult<com.bloodnetwork.bangladesh.data.model.PublicBloodRequestDto>
 
     // ---- Blood Requests ----
     @POST("api/blood-requests")
@@ -158,6 +191,12 @@ interface BloodNetworkApi {
     // ---- Matches ----
     @GET("api/matches/request/{requestId}")
     suspend fun getMatchesForRequest(@Path("requestId") requestId: String): List<BloodRequestMatchDto>
+
+    @POST("api/matches/request/{requestId}/volunteer")
+    suspend fun volunteer(@Path("requestId") requestId: String): BloodRequestMatchDto
+
+    @GET("api/donors/me/donations")
+    suspend fun myDonations(): List<com.bloodnetwork.bangladesh.data.model.DonationRecordDto>
 
     @GET("api/matches/donor")
     suspend fun getDonorMatches(): List<BloodRequestMatchDto>

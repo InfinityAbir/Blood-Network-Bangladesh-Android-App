@@ -142,6 +142,11 @@ dependencies {
     implementation(libs.google.firebase.messaging)
     implementation(libs.google.firebase.crashlytics)
     implementation(libs.kotlinx.coroutines.play.services)
+    // Sign in with Google (Credential Manager) and Play in-app updates
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     debugImplementation(libs.androidx.ui.tooling)
 }

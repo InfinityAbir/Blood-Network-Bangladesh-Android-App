@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Handshake
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -291,6 +292,22 @@ fun RequestDetailsScreen(requestId: String, onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backLabel)
+                    }
+                },
+                actions = {
+                    // Most requests spread through WhatsApp / Messenger groups: one tap to post it there.
+                    val shareCtx = LocalContext.current
+                    val bangla = com.bloodnetwork.bangladesh.ui.i18n.LocalAppLanguage.current == com.bloodnetwork.bangladesh.data.prefs.AppLanguage.Bangla
+                    state.request?.takeIf { it.status == RequestStatus.Open || it.status == RequestStatus.PartiallyFulfilled }?.let { r ->
+                        IconButton(onClick = {
+                            com.bloodnetwork.bangladesh.ui.util.ShareRequest.share(
+                                shareCtx, r.bloodGroup.label, (r.unitsRequired - r.unitsFulfilled).coerceAtLeast(1), r.hospitalName,
+                                listOfNotNull(r.area?.takeIf { it.isNotBlank() }, r.upazilaName, r.districtName).joinToString(", "),
+                                r.requiredBy.take(10), r.urgency.name, r.contactPhone, bangla,
+                            )
+                        }) {
+                            Icon(androidx.compose.material.icons.Icons.Filled.Share, contentDescription = tr("Share request", "অনুরোধ শেয়ার করুন"))
+                        }
                     }
                 },
             )

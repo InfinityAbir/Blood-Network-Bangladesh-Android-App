@@ -1,6 +1,7 @@
 package com.bloodnetwork.bangladesh.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -92,6 +93,32 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
     var origUpazilaId by remember { mutableStateOf<String?>(null) }
     var origArea by remember { mutableStateOf("") }
     var origLastDonationDate by remember { mutableStateOf("") }
+    // Approximate location (optional) so requests can be matched by real distance, not just district.
+    var latitude by remember { mutableStateOf<Double?>(null) }
+    var longitude by remember { mutableStateOf<Double?>(null) }
+    var origLatitude by remember { mutableStateOf<Double?>(null) }
+    var locating by remember { mutableStateOf(false) }
+    val locationContext = androidx.compose.ui.platform.LocalContext.current
+    val locationScope = androidx.compose.runtime.rememberCoroutineScope()
+    val locationFailedMsg = tr("Couldn't get your location. Turn on Location in settings and try again.", "অবস্থান পাওয়া যায়নি। সেটিংসে লোকেশন চালু করে আবার চেষ্টা করুন।")
+    fun fetchLocation() {
+        locating = true
+        locationScope.launch {
+            val loc = com.bloodnetwork.bangladesh.ui.util.ApproxLocation.current(locationContext)
+            locating = false
+            if (loc != null) {
+                latitude = loc.latitude
+                longitude = loc.longitude
+            } else {
+                snackbarHostState.showSnackbar(locationFailedMsg)
+            }
+        }
+    }
+    val locationPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) fetchLocation() }
+    val historyVm: com.bloodnetwork.bangladesh.ui.viewmodel.DonationHistoryViewModel = viewModel(factory = factory)
+    val history by historyVm.state.collectAsStateWithLifecycle()
 
     fun saveDraft() {
         vm.saveDraftData(DonorProfileStore.DonorProfileData(
@@ -131,6 +158,9 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                 area = p.area ?: ""
                 customAddress = p.customAddress ?: ""
                 lastDonationDate = p.lastDonationDate?.take(10) ?: ""
+                latitude = p.latitude
+                longitude = p.longitude
+                origLatitude = p.latitude
                 districtId?.let { locVm.loadUpazilas(it) }
                 origBloodGroup = bloodGroup
                 origGender = gender
@@ -184,7 +214,8 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
         districtId != origDistrictId ||
         upazilaId != origUpazilaId ||
         area != origArea ||
-        lastDonationDate != origLastDonationDate
+        lastDonationDate != origLastDonationDate ||
+        latitude != origLatitude
     )
 
     LaunchedEffect(hasChanges) {
@@ -204,6 +235,7 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
             origUpazilaId = upazilaId
             origArea = area
             origLastDonationDate = lastDonationDate
+            origLatitude = latitude
             // Saving can reveal the "Available to donate" card for the first time (it only
             // shows once a profile exists), pushing the button/confirmation further down while
             // scroll offset stays put — follow it so the user isn't left looking at content
@@ -308,6 +340,27 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                 }
             }
 
+            if (state.profile != null) {
+                LaunchedEffect(state.profile?.id) { historyVm.load() }
+                androidx.compose.material3.Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val count = maxOf(state.profile?.totalDonationCount ?: 0, history.donations.size)
+                        Text(tr("Your donations", "আপনার রক্তদান"), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (count == 0) tr("No donations recorded yet. When a request you accepted is marked fulfilled, it's added here.", "এখনো কোনো রক্তদান রেকর্ড হয়নি। আপনার গ্রহণ করা অনুরোধ পূরণ হলে এখানে যোগ হবে।")
+                            else tr("$count donation(s) — thank you! 🩸", "$count বার রক্তদান — ধন্যবাদ! 🩸"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        history.donations.take(5).forEach { d ->
+                            Text(
+                                "• ${d.donationDate.take(10)}" + (d.donationLocation?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
             Text(tr("Blood Group *", "রক্তের গ্রুপ *"), style = MaterialTheme.typography.titleMedium)
             BloodGroupChips(
                 options = BloodGroup.entries.map { it.label },
@@ -374,6 +427,34 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                 tr("Custom Address (if not in dropdown)", "নিজের ঠিকানা লিখুন (তালিকায় না থাকলে)"),
                 singleLine = false,
             )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("Location (optional)", "অবস্থান (ঐচ্ছিক)"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    tr(
+                        "Adds your approximate location so people nearby see how far you are. Only the distance is shown, never your exact place.",
+                        "আপনার আনুমানিক অবস্থান যোগ করে, যাতে কাছের মানুষ দূরত্ব দেখতে পান। শুধু দূরত্ব দেখানো হয়, সঠিক জায়গা কখনো নয়।",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (latitude != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("✓ " + tr("Location added", "অবস্থান যোগ হয়েছে"), color = com.bloodnetwork.bangladesh.ui.theme.AvailableGreen, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { latitude = null; longitude = null }) { Text(tr("Remove", "সরান")) }
+                    }
+                } else {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            if (com.bloodnetwork.bangladesh.ui.util.ApproxLocation.hasPermission(locationContext)) fetchLocation()
+                            else locationPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                        },
+                        enabled = !locating,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (locating) tr("Finding your location…", "অবস্থান খোঁজা হচ্ছে…") else "📍 " + tr("Use my current location", "আমার বর্তমান অবস্থান ব্যবহার করুন"))
+                    }
+                }
+            }
             DatePickerField(lastDonationDate, { lastDonationDate = it; saveDraft() }, tr("Last Donation Date", "সর্বশেষ রক্তদানের তারিখ"))
 
             formError?.let { ErrorText(it) }
@@ -403,6 +484,8 @@ fun DonorProfileScreen(onNavigate: (String) -> Unit, onBack: () -> Unit) {
                             area = area,
                             customAddress = customAddress.ifBlank { null },
                             lastDonationDate = lastDonationDate.ifBlank { null },
+                            latitude = latitude,
+                            longitude = longitude,
                         )
                     }
                 },

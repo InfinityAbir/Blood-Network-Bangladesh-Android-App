@@ -13,15 +13,18 @@ class ApiErrorInterceptor(private val json: Json) : Interceptor {
         if (response.isSuccessful) return response
 
         val body = response.body?.string()
-        val message = try {
-            val parsed = json.parseToJsonElement(body ?: "{}")
-            parsed.jsonObject["message"]?.jsonPrimitive?.content
+        val parsed = try {
+            json.parseToJsonElement(body ?: "{}").jsonObject
         } catch (_: Exception) {
             null
-        } ?: defaultMessage(response.code)
+        }
+        val message = parsed?.get("message")?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+            ?: defaultMessage(response.code)
+        val errorCode = parsed?.get("code")?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+        val data = parsed?.get("data")?.let { runCatching { it.jsonObject }.getOrNull() }
 
         response.close()
-        throw ApiException(response.code, message)
+        throw ApiException(response.code, message, errorCode, data)
     }
 
     private fun defaultMessage(code: Int): String = when (code) {
@@ -38,4 +41,16 @@ class ApiErrorInterceptor(private val json: Json) : Interceptor {
     }
 }
 
-class ApiException(val code: Int, override val message: String) : IOException(message)
+/**
+ * [errorCode] is the API's machine-readable reason (e.g. "email_not_verified", "phone_required") and
+ * [data] any extra fields it sent with it, so screens can react instead of only showing [message].
+ */
+class ApiException(
+    val code: Int,
+    override val message: String,
+    val errorCode: String? = null,
+    val data: kotlinx.serialization.json.JsonObject? = null,
+) : IOException(message) {
+    fun dataString(key: String): String? =
+        data?.get(key)?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+}

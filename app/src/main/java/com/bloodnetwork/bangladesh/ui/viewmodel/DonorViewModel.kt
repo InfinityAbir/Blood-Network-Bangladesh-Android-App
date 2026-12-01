@@ -91,6 +91,8 @@ class DonorViewModel(
         area: String?,
         customAddress: String?,
         lastDonationDate: String?,
+        latitude: Double? = null,
+        longitude: Double? = null,
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
@@ -106,6 +108,8 @@ class DonorViewModel(
                             area = area,
                             customAddress = customAddress,
                             lastDonationDate = lastDonationDate,
+                            latitude = latitude,
+                            longitude = longitude,
                         )
                     )
                 } else {
@@ -119,6 +123,8 @@ class DonorViewModel(
                             area = area,
                             customAddress = customAddress,
                             lastDonationDate = lastDonationDate,
+                            latitude = latitude,
+                            longitude = longitude,
                         )
                     )
                 }

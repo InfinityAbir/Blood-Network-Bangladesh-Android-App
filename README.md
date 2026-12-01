@@ -11,7 +11,7 @@
 
 **A native Android app that connects blood donors with people in need across Bangladesh.**
 
-[Features](#features) • [Tech Stack](#tech-stack) • [Getting Started](#getting-started) • [About](#about-the-developer)
+[What makes it different](#-what-makes-it-different) • [Features](#-features) • [How distance works](#-how-distance-is-measured) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [About](#-about-the-developer)
 
 </div>
 
@@ -19,89 +19,116 @@
 
 ## 🎯 Why I Built This
 
-Every year, thousands of Bangladeshis struggle to find compatible blood donors during emergencies. Existing solutions are fragmented—Facebook groups, scattered WhatsApp chains, or unreliable phone trees. When someone needs blood urgently, they can't afford to spend hours searching.
+Every year, thousands of Bangladeshis struggle to find compatible blood donors during emergencies. Today the search happens in Facebook groups, forwarded WhatsApp messages and phone trees: posts get buried, numbers are out of date, and nobody knows who actually donated last week.
 
-**Blood Network Bangladesh** solves this by creating a centralized, verified donor network where:
+**Blood Network Bangladesh** replaces that with one verified donor network that does the searching *for* you: post a request once, and the donors who can actually help are alerted on their phones.
 
-1. **Find donors fast:** Search by blood group, district, and upazila to locate nearby donors
-2. **Request blood:** Submit urgent requests with hospital details and required-by dates
-3. **Donor availability:** Donors can mark themselves available/unavailable and track their last donation date
-4. **Eligibility checks:** Built-in questionnaire ensures donors meet health requirements before donation
-5. **Real-time notifications:** Instant alerts for new requests matching donor profiles (via SignalR)
-6. **AI assistant:** 24/7 chatbot answers questions about blood donation and eligibility
+Built with **Kotlin + Jetpack Compose (Material 3)**, talking to a .NET 10 backend API (`https://blood-network-api.onrender.com/api`). A companion web app uses the same backend.
 
-Built with **Kotlin + Jetpack Compose (Material 3)**, connecting to a .NET backend API at `https://blood-network-bangladesh.onrender.com/api`.
+Package: `com.bloodnetwork.bangladesh` • Min SDK 26 (Android 8.0+) • Target SDK 36 • Current version **1.1.0**
 
-Package: `com.bloodnetwork.bangladesh` • Min SDK 26 (Android 8.0+) • Target SDK 35
+---
+
+## 🌟 What Makes It Different
+
+Most blood-donation apps and groups are **directories**: a list of names and numbers you scroll and call one by one. Blood Network BD works the other way round.
+
+| | Typical donor apps / Facebook groups | Blood Network BD |
+|---|---|---|
+| **Finding donors** | You scroll a list and call strangers | Posting a request **automatically matches** compatible donors and alerts them |
+| **Who gets asked** | Anyone with the same blood group | A **match score** ranks donors by blood compatibility (including universal donors like O-), distance, availability and verification |
+| **Blood compatibility** | Exact group only | Uses red-cell compatibility rules, so an O- donor is matched to an A+ patient, but Rh+ blood is never offered to an Rh- patient |
+| **Phone numbers** | Posted publicly for anyone to collect | **Private until a donor accepts**, then shown to both sides only |
+| **Safe gap between donations** | Up to the donor to remember | **90-day rule enforced**: a donor is marked "Recently donated" and hidden from requests until they're eligible again |
+| **Trust** | Anyone can post | Donors are **verified by an admin**, accounts are confirmed by **email code**, and fake requests / donors can be **reported** |
+| **Distance** | "Dhaka" for everyone in the city | Real **distance in km** from the phone's approximate location, nearest donors first |
+| **Language** | English only | Full **English and Bangla** in every screen |
+| **Health check** | None | Built-in **eligibility self-check** (bilingual) before someone signs up to donate |
+| **Spreading the word** | Copy-paste text by hand | One-tap **Share** to WhatsApp / Messenger with a ready-made message |
+| **Cost** | — | Free for everyone, no ads |
 
 ---
 
 ## ✨ Features
 
-### 1. 🔐 Authentication & User Roles
-
-- **Phone + password login** with Bangladeshi number validation
-- **Two user roles:** Donors and Requesters (can be both)
-- **Session persistence** with JWT tokens stored in DataStore
-- **Secure logout** clears local session completely
+### 1. 🔐 Accounts & sign-in
+- **Phone + password** sign-in with Bangladeshi number validation, or **Continue with Google**
+- **Email verification**: new accounts confirm a 6-digit code sent by email before they can sign in
+- **Forgot password**: a reset code is emailed, then you choose a new password (also works for the admin)
+- Roles: **Donor**, **Requester** (a requester becomes a donor by creating a donor profile) and **Admin**
+- Admins on a seeded password are forced to choose their own before using the app
 
 ### 2. 🩸 Find Blood
-
-- **Multi-filter search:** blood group, district, upazila, availability status
-- **Donor cards** show name, location, last donation date, and availability
-- **Direct request:** tap "Request Blood" on a donor card to pre-fill their details
-- **Pagination:** load more donors as you scroll
+- Filter by blood group, division → district → upazila (searchable pickers)
+- **"Show distance from me"**: shows each donor's distance and lists the nearest first
+- Only admin-verified donors are listed; phone numbers are never shown in search
+- Clear "No donors found" screen with a shortcut to post a request
 
 ### 3. 📝 Request Blood
+- Blood group, bags (1–10), hospital, location, urgency (Critical / Urgent / Normal), needed-by date
+- Contact phone pre-filled with your own number; every missing field is named on submit
+- Posting a request immediately alerts matching donors; you land on **My Requests** to follow it
+- **Share** any open request to WhatsApp, Messenger, Facebook or SMS in English or Bangla
 
-- **Comprehensive form:** blood group, units needed, hospital name/address, required-by date
-- **Location picker:** division → district → upazila cascade with search
-- **Urgency levels:** Critical, Urgent, Normal
-- **Patient details:** name, relation, contact phone (optional fields)
-- **Pre-fill from donor:** auto-populate blood group and location when requesting from a donor card
+### 4. 🤝 Matches
+- **Donors** see each match with the blood group needed, bags, urgency, area and date before choosing **Accept** or **Decline**
+- Accepting reveals both phone numbers so requester and donor can call each other
+- **Requesters** see every matched donor, their response, and a **Call** button once accepted
+- **Mark as fulfilled** records the donation for each donor who accepted
 
-### 4. 👤 Donor Profile
+### 5. 📍 Requests Near Me (donors)
+- Browse open requests by blood group and district, even if you weren't matched automatically
+- **"I can donate"** offers your help: the requester is notified and you're added as an accepted donor
+- The server refuses offers your blood group can't safely give
 
-- **Create/update profile:** blood group, gender, date of birth, location (division/district/upazila)
-- **Custom address:** for areas not in the dropdown
-- **Availability toggle:** mark yourself available or unavailable for donation
-- **Last donation date:** tracks when you last donated (90-day gap enforced)
-- **Draft saving:** incomplete profiles are saved locally so you don't lose progress
+### 6. 👤 Donor Profile
+- Availability switch at the top (turns green when you're available)
+- **Your donations**: count and history of recorded donations
+- Optional **"Use my current location"** for accurate distances
+- 90-day gap between donations enforced automatically
 
-### 5. ✅ Eligibility Quiz
+### 7. ✅ Eligibility self-check
+- Bilingual questionnaire (weight, illness, medication, pregnancy, surgery…), editable by admins
+- Progress bar and a clear result; leads straight into creating a donor profile
 
-- **Interactive questionnaire:** weight, age, recent illness, medications, travel history
-- **Real-time validation:** answers determine eligibility based on medical guidelines
-- **Bilingual:** questions and explanations in English and Bangla
-- **Pass/fail feedback:** clear messaging with next steps if ineligible
+### 8. 🔔 Notifications
+- Push notifications (Firebase Cloud Messaging) plus live in-app updates (SignalR)
+- Short explanation before asking for notification permission, asked only once
+- Tapping a notification opens the related match or request
 
-### 6. 🔔 Notifications
+### 9. 🤖 AI assistant
+- Answers questions about donating blood in English or Bangla (Groq, proxied by the backend; no key in the app)
 
-- **Real-time updates** via SignalR WebSocket (no polling)
-- **Type filters:** all, donor requests, system alerts, blood requests
-- **Mark as read** with visual indicators for unread count
-- **Deep linking:** tap notification to navigate to relevant screen
+### 10. 📊 Admin
+- Dashboard with live counts; pending donor verifications highlighted
+- Users (verify donors, deactivate with confirmation), blood requests, matches, reports, analytics, audit logs
+- Eligibility questions, match-score weights and business rules are editable without a new release
 
-### 7. 🤖 AI Chatbot
+### 11. 🧭 Built for real-world conditions
+- **No internet?** A banner appears on every screen and disappears when the connection returns
+- **Sleeping server?** The app wakes the free-tier server the moment it opens and explains any wait
+- **In-app updates** from Google Play, **crash reporting** (Firebase Crashlytics), light / dark theme
 
-- **24/7 assistant** powered by Groq (proxied through backend, no API key in app)
-- **Conversation history** maintained during session
-- **Bangla support:** ask questions in English or Bangla
-- **Topics:** donation eligibility, blood types, health guidelines, general questions
+---
 
-### 8. 📊 Admin Dashboard (Admin role only)
+## 📏 How Distance Is Measured
 
-- **Analytics:** blood group distribution, 30-day request trends, district breakdowns
-- **User management:** view/search users, activate/deactivate accounts
-- **Reports:** view and resolve user-submitted reports
-- **Audit logs:** track all actions with timestamps and user attribution
-- **System settings:** configure platform-wide parameters
+Distance is optional and privacy-friendly. The app never tracks you in the background and never shows anyone's exact location.
 
-### 9. ℹ️ About Screen
+1. **Where the position comes from.** Only when you tap **"Use my current location"** (Donor Profile) or **"Show distance from me"** (Find Blood), the app asks Android for an **approximate** position (`ACCESS_COARSE_LOCATION`, from mobile network / Wi-Fi / GPS, accurate to roughly a few hundred metres). It asks for a fresh position first and only falls back to one taken in the last 10 minutes.
+2. **What is stored.** A donor's approximate latitude/longitude is saved on their donor profile so others can see how far away they are. The "Show distance from me" position is used for that one search only and is not saved. Donors can remove their location at any time.
+3. **How it's calculated.** The server works out the **great-circle (straight-line) distance** between the two points with the **Haversine formula**, using an Earth radius of 6,371 km:
 
-- **Developer info:** name, role, contact details (admin-editable)
-- **Version info:** app version and build details
-- **Support:** contact developer directly
+   ```
+   a = sin²(Δlat / 2) + cos(lat₁) · cos(lat₂) · sin²(Δlon / 2)
+   distance = 2 · 6371 km · atan2(√a, √(1 − a))
+   ```
+
+   This is the distance "as the crow flies", so the road distance is usually somewhat longer.
+4. **How it's used.**
+   - **Find Blood** shows the distance (rounded to 0.1 km) and lists the nearest donors first; donors without a saved location come after them.
+   - **Matching** adds points to a donor's match score when both the donor and the request have coordinates: 0–3 km scores highest, then 3–10 km, 10–25 km and over 25 km (the points are set by the admin in System Settings). Otherwise donors are matched by district and upazila.
+5. **What others see.** Only the number of kilometres, never coordinates or an address.
 
 ---
 
@@ -221,7 +248,7 @@ app/src/main/java/com/bloodnetwork/bangladesh/
 
 ### API Configuration
 
-The app connects to the .NET backend at `https://blood-network-bangladesh.onrender.com/api`.
+The app connects to the .NET backend at `https://blood-network-api.onrender.com/api`.
 
 To change the base URL, edit `app/src/main/res/values/strings.xml`:
 ```xml
@@ -263,39 +290,32 @@ Release builds need a signing key before `assembleRelease`/`bundleRelease` will 
 
 | Permission | Why |
 |------------|-----|
-| `INTERNET` | API calls to backend |
-| `ACCESS_NETWORK_STATE` | Check connectivity before requests |
-| `POST_NOTIFICATIONS` (Android 13+) | Real-time alerts for new requests |
+| `INTERNET` | Talk to the backend API |
+| `ACCESS_NETWORK_STATE` | Show the "No internet connection" banner |
+| `POST_NOTIFICATIONS` (Android 13+) | Alerts for matches and replies; asked once, after a short explanation |
+| `ACCESS_COARSE_LOCATION` (optional) | Approximate location for distances, only when you tap a location button. See [How distance is measured](#-how-distance-is-measured) |
 
-**No location tracking** — users manually select their division/district/upazila.
+No background location, contacts, camera or storage permissions are requested (profile photos use the system photo picker).
 
 ---
 
 ## 🗺 Roadmap
 
-### Phase 1 (Current)
-- ✅ Donor search and filtering
-- ✅ Blood request submission
-- ✅ Donor profiles with availability
-- ✅ Eligibility quiz
-- ✅ Real-time notifications (SignalR)
-- ✅ AI chatbot integration
-- ✅ Admin dashboard
-- ✅ Bilingual support (English/Bangla)
+### Done
+- ✅ Donor search with distance, blood-compatibility matching and match scores
+- ✅ Blood requests with sharing, fulfillment and donation history
+- ✅ "Requests near me" with "I can donate"
+- ✅ Email verification, Google sign-in, password reset by email code
+- ✅ Push notifications (FCM) and live updates (SignalR)
+- ✅ Eligibility self-check, AI assistant, admin tools
+- ✅ English / Bangla, light / dark theme, offline banner, in-app updates, crash reporting
 
-### Phase 2 (Planned)
-- ⏳ **FCM push notifications** for background alerts
-- ⏳ **Biometric unlock** with Keystore-encrypted tokens
-- ⏳ **Certificate pinning** for enhanced security
-- ⏳ **Offline mode** with local cache for donor search
-- ⏳ **SMS fallback** for donors without smartphones
-- ⏳ **Donation history** tracking and certificates
-
-### Phase 3 (Future)
-- ⏳ **Blood bank integration** — connect with hospitals and blood banks
-- ⏳ **Donor rewards** — gamification and recognition
-- ⏳ **Community features** — donor forums and success stories
-- ⏳ **Multi-language** — add more regional languages
+### Next
+- ⏳ Phone number verification by SMS (when budget allows)
+- ⏳ Map view of nearby requests
+- ⏳ Donation certificates and donor recognition
+- ⏳ Blood bank / hospital accounts
+- ⏳ Offline cache for recent searches
 
 ---
 

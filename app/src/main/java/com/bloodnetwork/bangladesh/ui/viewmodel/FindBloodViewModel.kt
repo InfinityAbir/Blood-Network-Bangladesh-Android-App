@@ -41,14 +41,18 @@ class FindBloodViewModel(
     private var lastBloodGroup: BloodGroup? = null
     private var lastDistrictId: String? = null
     private var lastUpazilaId: String? = null
+    private var lastLat: Double? = null
+    private var lastLng: Double? = null
 
-    fun search(bloodGroup: BloodGroup?, districtId: String?, upazilaId: String?, isRefresh: Boolean = false) {
+    fun search(bloodGroup: BloodGroup?, districtId: String?, upazilaId: String?, isRefresh: Boolean = false, latitude: Double? = lastLat, longitude: Double? = lastLng) {
         lastBloodGroup = bloodGroup
         lastDistrictId = districtId
         lastUpazilaId = upazilaId
+        lastLat = latitude
+        lastLng = longitude
         _uiState.value = FindBloodUiState(isLoading = !isRefresh, isRefreshing = isRefresh)
         viewModelScope.launch {
-            runCatching { repository.searchDonors(bloodGroup = bloodGroup, districtId = districtId, upazilaId = upazilaId, page = 1, pageSize = PAGE_SIZE) }
+            runCatching { repository.searchDonors(bloodGroup = bloodGroup, districtId = districtId, upazilaId = upazilaId, page = 1, pageSize = PAGE_SIZE, latitude = latitude, longitude = longitude) }
                 .onSuccess { result ->
                     _uiState.value = FindBloodUiState(
                         donors = result.items,
@@ -69,7 +73,7 @@ class FindBloodViewModel(
 
     fun refresh() {
         if (!_uiState.value.searched) return
-        search(lastBloodGroup, lastDistrictId, lastUpazilaId, isRefresh = true)
+        search(lastBloodGroup, lastDistrictId, lastUpazilaId, isRefresh = true, latitude = lastLat, longitude = lastLng)
     }
 
     fun loadMore() {
@@ -81,7 +85,7 @@ class FindBloodViewModel(
             runCatching {
                 repository.searchDonors(
                     bloodGroup = lastBloodGroup, districtId = lastDistrictId, upazilaId = lastUpazilaId,
-                    page = nextPage, pageSize = PAGE_SIZE,
+                    page = nextPage, pageSize = PAGE_SIZE, latitude = lastLat, longitude = lastLng,
                 )
             }
                 .onSuccess { result ->
