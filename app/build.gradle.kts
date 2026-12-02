@@ -27,7 +27,7 @@ android {
         applicationId = "com.bloodnetwork.bangladesh"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = "1.1.0"
 
         // Include native debug symbols in the AAB so Play Console can symbolize
