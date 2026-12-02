@@ -174,8 +174,8 @@ fun ForgotPasswordScreen(onBack: () -> Unit, onDone: () -> Unit, initialIdentifi
             1 -> {
                 Text(
                     tr(
-                        "Enter the phone number or email of your account. We'll email you a code to set a new password.",
-                        "আপনার অ্যাকাউন্টের ফোন নম্বর বা ইমেইল লিখুন। নতুন পাসওয়ার্ড দিতে আমরা ইমেইলে একটি কোড পাঠাব।",
+                        "Enter your account's phone number or email so we can find it. The code goes to the email address on your account, not by SMS.",
+                        "অ্যাকাউন্ট খুঁজে পেতে আপনার অ্যাকাউন্টের ফোন নম্বর বা ইমেইল লিখুন। কোডটি SMS-এ নয়, আপনার অ্যাকাউন্টের ইমেইলে পাঠানো হবে।",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,14 +183,14 @@ fun ForgotPasswordScreen(onBack: () -> Unit, onDone: () -> Unit, initialIdentifi
                 LabeledTextField(
                     value = identifier,
                     onValueChange = { identifier = it.trim(); localError = null },
-                    label = tr("Phone number or email", "ফোন নম্বর বা ইমেইল"),
+                    label = tr("Account phone number or email", "অ্যাকাউন্টের ফোন নম্বর বা ইমেইল"),
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Done,
                     leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null) },
                 )
                 ErrorText(localError ?: state.error)
                 PrimaryButton(
-                    text = tr("Send code", "কোড পাঠান"),
+                    text = tr("Email me a code", "ইমেইলে কোড পাঠান"),
                     loading = state.isLoading,
                     onClick = { if (identifier.isBlank()) localError = enterIdMsg else vm.sendCode(identifier) },
                 )
