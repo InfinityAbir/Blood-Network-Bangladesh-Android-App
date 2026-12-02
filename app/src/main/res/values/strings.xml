@@ -9,7 +9,7 @@
     <string name="support_email" translatable="false">abirha3896@gmail.com</string>
     <!-- "Sign in with Google": the OAuth *Web application* client ID from Google Cloud Console
          (APIs & Services -> Credentials). Not a secret. Leave empty to hide the Google button. -->
-    <string name="google_web_client_id" translatable="false"></string>
+    <string name="google_web_client_id" translatable="false">496044679346-hsqfjv5jv1ft64vmeeccpov6k7u6m2bo.apps.googleusercontent.com</string>
     <!-- Shared in "Share request" messages. -->
     <string name="play_store_url" translatable="false">https://play.google.com/store/apps/details?id=com.bloodnetwork.bangladesh</string>
 </resources>
